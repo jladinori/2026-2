@@ -9,7 +9,14 @@ Proyecto Final 25% - Aprox. 9 de diciembre
 
 ## Preguntas
 
+./lexer ../cool/examples/hello.cl
+
+
 ## Intro
+
+sudo usermod -a -G vboxsf compilers
+
+setxkmbmap es
 
 Intérprete vs. Compilador
 Tanto el intérprete como el compilador son traductores de código, pero difieren en su estrategia de ejecución:
@@ -60,7 +67,7 @@ En este ejemplo:
 
 Una clase puede tener **atributos** (datos) y **métodos** (acciones):
 
-```cool
+´´´cool
 class Persona {
     nombre: String <- "Sin nombre";
     edad: Int <- 0;
@@ -69,7 +76,7 @@ class Persona {
         nombre.concat(" tiene ").concat(i2a(edad)).concat(" años.")
     };
 };
-```
+´´´
 
 `nombre` y `edad` son atributos. La expresión `<-` asigna un valor. Si un
 atributo no se inicializa, recibe el valor por defecto de su tipo: `0` para
