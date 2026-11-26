@@ -10,7 +10,7 @@ Proyecto Final 25% - Aprox. 9 de diciembre
 ## Preguntas
 
 ./lexer ../cool/examples/hello.cl
-
+que problema hay con recursion a izauierda, como solucionar elproblema de tracking y que consuma todo los caracteres
 
 ## Intro
 
