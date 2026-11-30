@@ -99,8 +99,12 @@ El analizador semantico hace dos pasadas principales: primero registra todas las
 
 ## Archivos
 
-- `AnalizadorBD.java`: lexer, parser, AST, analisis semantico y pruebas integradas.
-- `ejecutar.cmd`: comando corto para Windows; no hay que escribir classpath ni nombre de clase.
+- `AnalizadorBD.java`: punto de entrada, impresion del AST y pruebas integradas.
+- `Lexer.java`: convierte el texto en tokens.
+- `Parser.java`: valida la estructura y construye el AST.
+- `ModeloBD.java`: nodos del AST, tipos y diagnosticos.
+- `AnalizadorSemantico.java`: valida tablas, columnas, claves y referencias.
+- `ejecutar.cmd`: compila esos archivos y ejecuta el analizador; no hay que escribir classpath ni nombre de clase.
 - `tienda.schema`: ejemplo valido.
 - `referencia_invalida.schema`: ejemplo invalido, para ver un diagnostico.
 - `errores_multiples.schema`: ejemplo mas grande con varios errores independientes.
