@@ -1,0 +1,21 @@
+base TiendaConErrores {
+    tabla Cliente {
+        id: entero clave;
+        nombre: texto;
+        id: texto;
+        saldo: dinero;
+        codigo: entero clave;
+        pago_id: entero referencia Fantasma.id;
+        cliente_codigo: texto referencia Cliente.no_existe;
+        nombre_ref: texto referencia Cliente.nombre;
+        registro: texto referencia Cliente.id;
+    }
+
+    tabla Cliente {
+        id: entero clave;
+    }
+
+    tabla SinClave {
+        nombre: texto;
+    }
+}

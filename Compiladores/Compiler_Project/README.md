@@ -1,0 +1,107 @@
+# Analizador semantico de esquemas de bases de datos
+
+Proyecto pequeno para practicar analisis semantico con una descripcion sencilla de un esquema relacional. No usa Maven ni librerias externas.
+
+## Requisito
+
+Java 17 o posterior. Comprueba que Java esta disponible en la terminal:
+
+```powershell
+java -version
+```
+
+## Ejecutar
+
+Abre la terminal de VS Code en esta carpeta y escribe:
+
+```powershell
+.\ejecutar.cmd
+```
+
+Sin argumentos, ejecuta casos integrados validos e invalidos.
+
+Para analizar un archivo:
+
+```powershell
+.\ejecutar.cmd tienda.schema
+```
+
+Para probar una base incorrecta:
+
+```powershell
+.\ejecutar.cmd referencia_invalida.schema
+```
+
+El programa imprime el AST/esquema relacional. Cada tabla muestra sus columnas y las claves foraneas como `FK -> Tabla.columna`; al final tambien enumera todas las relaciones. Si una regla semantica falla, muestra el esquema con `[ERROR]` en las lineas afectadas y despues lista todos los diagnosticos con linea y columna.
+
+## Como se representan las relaciones
+
+Las tablas no comparten fisicamente una columna. La tabla relacionada guarda su propia clave primaria y la otra tabla guarda una clave foranea con valores que apuntan a esa clave:
+
+```text
+tabla Cliente {
+    id: entero clave;
+}
+
+tabla Pedido {
+    id: entero clave;
+    cliente_id: entero obligatorio referencia Cliente.id;
+}
+```
+
+`Cliente.id` identifica al cliente; `Pedido.cliente_id` guarda a que cliente pertenece el pedido. Esto representa una relacion uno-a-muchos: un cliente puede tener varios pedidos. En la salida del AST se muestra `cliente_id: entero [OBLIGATORIO] [FK -> Cliente.id]`, y en la lista de relaciones se muestra `Pedido.cliente_id -> Cliente.id`.
+
+El AST organiza las declaraciones por inclusion (`Base` contiene `Tabla`; cada `Tabla` contiene `Columna`). Las claves foraneas agregan enlaces entre nodos de distintas tablas, por lo que el esquema relacional completo se entiende mejor como un grafo. Una tabla de detalle con una referencia a `Pedido.id` y otra a `Producto.id` representa el patron habitual para relacionar pedidos y productos.
+
+Para ver como el analizador sigue despues de detectar problemas y reporta varios errores de una vez:
+
+```powershell
+.\ejecutar.cmd errores_multiples.schema
+```
+
+El programa devuelve codigo 0 cuando el esquema es valido, 1 si encuentra errores o no puede construir el AST y 2 si no puede abrir el archivo o se invoca incorrectamente.
+
+## Lenguaje del esquema
+
+```text
+base Tienda {
+    tabla Cliente {
+        id: entero clave;
+        nombre: texto obligatorio;
+        correo: texto unico;
+    }
+
+    tabla Venta {
+        id: entero clave;
+        cliente_id: entero referencia Cliente.id;
+    }
+}
+```
+
+Palabras del lenguaje: `base`, `tabla`, tipos `entero`, `decimal`, `texto`, `booleano`, `fecha`, y restricciones `clave`, `obligatorio`, `unico`, `referencia`.
+
+Para simplificar este proyecto, cada tabla debe tener exactamente una columna marcada como clave primaria; no se implementan claves compuestas. Una referencia debe apuntar a una tabla y columna existentes; la columna destino debe ser clave primaria o unica y tener el mismo tipo que la columna que referencia. Se permiten referencias a tablas declaradas mas adelante. Estas son las reglas del subconjunto implementado, no una afirmacion de que todas las bases de datos deban usar claves primarias de una sola columna.
+
+## Como conecta con el laboratorio
+
+| Laboratorio Cool | Este proyecto |
+|---|---|
+| Lexer y tokens | `Lexer`: convierte caracteres en palabras, llaves, `:` y `;` |
+| Parser y construccion del AST | `Parser`: reconoce `base`, `tabla`, columnas y restricciones |
+| `class_c` | Nodo `Tabla` |
+| `attr` | Nodo `Columna` |
+| `TreeConstants` | Enum `TipoDato`, que centraliza los tipos permitidos |
+| `ClassTable` | `AnalizadorSemantico`, con mapas de tablas/columnas y comprobaciones |
+| Busqueda de clases y herencia | Busqueda de la tabla y columna destino de una referencia |
+| `semantError` | Lista de `Diagnostico` con linea y columna |
+
+El analizador semantico hace dos pasadas principales: primero registra todas las tablas y columnas en mapas; despues comprueba claves y referencias. Por eso puede resolver una referencia aunque la tabla destino aparezca mas adelante.
+
+## Archivos
+
+- `AnalizadorBD.java`: lexer, parser, AST, analisis semantico y pruebas integradas.
+- `ejecutar.cmd`: comando corto para Windows; no hay que escribir classpath ni nombre de clase.
+- `tienda.schema`: ejemplo valido.
+- `referencia_invalida.schema`: ejemplo invalido, para ver un diagnostico.
+- `errores_multiples.schema`: ejemplo mas grande con varios errores independientes.
+- `README.md`: instrucciones y mapa de conceptos del laboratorio.

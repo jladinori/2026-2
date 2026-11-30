@@ -1,0 +1,39 @@
+base Tienda {
+    tabla DetallePedido {
+        id: entero clave;
+        pedido_id: entero obligatorio referencia Pedido.id;
+        producto_id: entero obligatorio referencia Producto.id;
+        cantidad: entero obligatorio;
+        precio_unitario: decimal obligatorio;
+    }
+
+    tabla Cliente {
+        id: entero clave;
+        nombre: texto obligatorio;
+        correo: texto obligatorio unico;
+        telefono: texto;
+    }
+
+    tabla Categoria {
+        id: entero clave;
+        nombre: texto obligatorio unico;
+        descripcion: texto;
+    }
+
+    tabla Pedido {
+        id: entero clave;
+        cliente_id: entero obligatorio referencia Cliente.id;
+        fecha_pedido: fecha obligatorio;
+        estado: texto obligatorio;
+        total: decimal obligatorio;
+    }
+
+    tabla Producto {
+        id: entero clave;
+        categoria_id: entero referencia Categoria.id;
+        sku: texto obligatorio unico;
+        nombre: texto obligatorio;
+        precio: decimal obligatorio;
+        existencias: entero obligatorio;
+    }
+}

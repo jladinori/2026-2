@@ -1,0 +1,6 @@
+base Prueba {
+    tabla Venta {
+        id: entero clave;
+        cliente_id: entero referencia Cliente.id;
+    }
+}
