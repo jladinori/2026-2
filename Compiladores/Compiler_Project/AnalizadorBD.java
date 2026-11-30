@@ -101,12 +101,15 @@ public class AnalizadorBD {
             for (Columna columna : tabla.columnas()) {
                 StringBuilder descripcion = new StringBuilder("    ")
                     .append(columna.nombre()).append(": ").append(columna.tipo());
+                boolean clavePrimaria = false;
+                boolean obligatoria = false;
 
                 for (Restriccion restriccion : columna.restricciones()) {
                     if (restriccion instanceof ClavePrimaria) {
+                        clavePrimaria = true;
                         descripcion.append(" [CLAVE PRIMARIA]");
                     } else if (restriccion instanceof Obligatoria) {
-                        descripcion.append(" [OBLIGATORIO]");
+                        obligatoria = true;
                     } else if (restriccion instanceof Unica) {
                         descripcion.append(" [UNICO]");
                     } else if (restriccion instanceof Referencia referencia) {
@@ -116,6 +119,12 @@ public class AnalizadorBD {
                         relaciones.add(tabla.nombre() + "." + columna.nombre()
                             + " -> " + referencia.tabla() + "." + referencia.columna());
                     }
+                }
+
+                if (clavePrimaria || obligatoria) {
+                    descripcion.append(" [OBLIGATORIO]");
+                } else {
+                    descripcion.append(" [OPCIONAL]");
                 }
 
                 if (lineasConError.contains(columna.ubicacion().linea())) {
@@ -143,6 +152,16 @@ public class AnalizadorBD {
     /** Ejecuta los casos validos e invalidos al llamar ejecutar.cmd sin argumentos. */
     private static int ejecutarPruebas() {
         List<CasoPrueba> casos = List.of(
+            new CasoPrueba("base sin tablas", """
+                base Vacia {
+                }
+                """, 1),
+            new CasoPrueba("tabla sin columnas", """
+                base Prueba {
+                    tabla Persona {
+                    }
+                }
+                """, 1),
             new CasoPrueba("referencia a una tabla declarada despues", """
                 base Tienda {
                     tabla Venta {

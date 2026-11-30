@@ -20,6 +20,10 @@ final class AnalizadorSemantico {
     }
 
     Resultado analizar() {
+        if (esquema.tablas().isEmpty()) {
+            informar(esquema.ubicacion(), "La base '" + esquema.nombre()
+                + "' debe contener al menos una tabla.");
+        }
         registrarTablas();
         registrarColumnas();
         comprobarTablas();
@@ -57,6 +61,12 @@ final class AnalizadorSemantico {
     }
 
     private void comprobarTabla(Tabla tabla) {
+        if (tabla.columnas().isEmpty()) {
+            informar(tabla.ubicacion(), "La tabla '" + tabla.nombre()
+                + "' debe contener al menos una columna.");
+            return;
+        }
+
         int cantidadClavesPrimarias = 0;
         for (Columna columna : tabla.columnas()) {
             if (tieneClavePrimaria(columna)) {

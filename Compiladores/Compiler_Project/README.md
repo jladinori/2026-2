@@ -32,7 +32,7 @@ Para probar una base incorrecta:
 .\ejecutar.cmd referencia_invalida.schema
 ```
 
-El programa imprime el AST/esquema relacional. Cada tabla muestra sus columnas y las claves foraneas como `FK -> Tabla.columna`; al final tambien enumera todas las relaciones. Si una regla semantica falla, muestra el esquema con `[ERROR]` en las lineas afectadas y despues lista todos los diagnosticos con linea y columna.
+El programa imprime el AST/esquema relacional. Cada columna se marca como `[OBLIGATORIO]` o `[OPCIONAL]`; las columnas sin la palabra `obligatorio` son opcionales por defecto. Una clave primaria siempre se muestra como obligatoria, aunque no se escriba esa restriccion. Cada tabla muestra sus claves foraneas como `FK -> Tabla.columna`; al final tambien enumera todas las relaciones. Si una regla semantica falla, muestra el esquema con `[ERROR]` en las lineas afectadas y despues lista todos los diagnosticos con linea y columna.
 
 ## Como se representan las relaciones
 
@@ -49,7 +49,7 @@ tabla Pedido {
 }
 ```
 
-`Cliente.id` identifica al cliente; `Pedido.cliente_id` guarda a que cliente pertenece el pedido. Esto representa una relacion uno-a-muchos: un cliente puede tener varios pedidos. En la salida del AST se muestra `cliente_id: entero [OBLIGATORIO] [FK -> Cliente.id]`, y en la lista de relaciones se muestra `Pedido.cliente_id -> Cliente.id`.
+`Cliente.id` identifica al cliente; `Pedido.cliente_id` guarda a que cliente pertenece el pedido. Esto representa una relacion uno-a-muchos: un cliente puede tener varios pedidos. En la salida del AST se muestra `cliente_id: entero [OBLIGATORIO] [FK -> Cliente.id]`, y en la lista de relaciones se muestra `Pedido.cliente_id -> Cliente.id`. Una columna sin `obligatorio`, como `telefono: texto;`, se mostrara como `[OPCIONAL]`.
 
 El AST organiza las declaraciones por inclusion (`Base` contiene `Tabla`; cada `Tabla` contiene `Columna`). Las claves foraneas agregan enlaces entre nodos de distintas tablas, por lo que el esquema relacional completo se entiende mejor como un grafo. Una tabla de detalle con una referencia a `Pedido.id` y otra a `Producto.id` representa el patron habitual para relacionar pedidos y productos.
 
@@ -80,7 +80,9 @@ base Tienda {
 
 Palabras del lenguaje: `base`, `tabla`, tipos `entero`, `decimal`, `texto`, `booleano`, `fecha`, y restricciones `clave`, `obligatorio`, `unico`, `referencia`.
 
-Para simplificar este proyecto, cada tabla debe tener exactamente una columna marcada como clave primaria; no se implementan claves compuestas. Una referencia debe apuntar a una tabla y columna existentes; la columna destino debe ser clave primaria o unica y tener el mismo tipo que la columna que referencia. Se permiten referencias a tablas declaradas mas adelante. Estas son las reglas del subconjunto implementado, no una afirmacion de que todas las bases de datos deban usar claves primarias de una sola columna.
+Reglas implementadas: una base debe contener al menos una tabla y cada tabla al menos una columna; tipos permitidos (`entero`, `decimal`, `texto`, `booleano`, `fecha`); nombres unicos para tablas y columnas; exactamente una columna de clave primaria por tabla; y referencias a una tabla y columna existentes, cuyo destino debe ser clave primaria o unica y tener el mismo tipo. Tambien se detectan restricciones repetidas. La ausencia de `obligatorio` significa que la columna acepta un valor nulo; la clave primaria es obligatoria por definicion. Se permiten referencias a tablas declaradas mas adelante.
+
+Esto no incluye todas las reglas posibles de bases de datos: el proyecto no valida los valores de filas, claves compuestas, longitudes o rangos de tipos, valores por defecto, acciones al borrar/actualizar (`ON DELETE`/`ON UPDATE`), ni genera o ejecuta SQL. Por eso valida un subconjunto educativo de reglas de esquemas relacionales, no reemplaza un gestor de bases de datos.
 
 ## Como conecta con el laboratorio
 
