@@ -32,6 +32,12 @@ Para probar una base incorrecta:
 .\ejecutar.cmd referencia_invalida.schema
 ```
 
+Para comparar reglas permitidas con errores intencionales y funciones que aun no se implementan:
+
+```powershell
+.\ejecutar.cmd ejemplo_reglas.schema
+```
+
 El programa imprime el AST/esquema relacional. Cada columna se marca como `[OBLIGATORIO]` o `[OPCIONAL]`; las columnas sin la palabra `obligatorio` son opcionales por defecto. Una clave primaria siempre se muestra como obligatoria, aunque no se escriba esa restriccion. Cada tabla muestra sus claves foraneas como `FK -> Tabla.columna`; al final tambien enumera todas las relaciones. Si una regla semantica falla, muestra el esquema con `[ERROR]` en las lineas afectadas y despues lista todos los diagnosticos con linea y columna.
 
 ## Como se representan las relaciones
@@ -108,6 +114,7 @@ El analizador semantico hace dos pasadas principales: primero registra todas las
 - `AnalizadorSemantico.java`: valida tablas, columnas, claves y referencias.
 - `ejecutar.cmd`: compila esos archivos y ejecuta el analizador; no hay que escribir classpath ni nombre de clase.
 - `tienda.schema`: ejemplo valido.
-- `referencia_invalida.schema`: ejemplo invalido, para ver un diagnostico.
+- `referencia_invalida.schema`: ejemplo grande de relaciones validas e invalidas; concentra errores de claves foraneas.
+- `ejemplo_reglas.schema`: guia comentada con construcciones permitidas, errores intencionales y funciones aun no implementadas.
 - `errores_multiples.schema`: ejemplo mas grande con varios errores independientes.
 - `README.md`: instrucciones y mapa de conceptos del laboratorio.
