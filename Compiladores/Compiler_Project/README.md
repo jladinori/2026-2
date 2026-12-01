@@ -52,6 +52,16 @@ Para comparar reglas permitidas con errores intencionales y funciones que aun no
 .\ejecutar.cmd ejemplo_reglas.schema
 ```
 
+## Interfaz de ventana
+
+Abre la interfaz con:
+
+```powershell
+.\interfaz.cmd
+```
+
+La lista de la izquierda incluye los ejemplos `.schema` del proyecto y los esquemas guardados en `esquemas`. Al seleccionar un esquema, se carga en el editor, se analiza y se abre su diagrama SVG en el navegador externo. El editor grande permite pegar un esquema nuevo; escribe un nombre y pulsa **Guardar en mis esquemas**. Los diagramas creados desde la interfaz se guardan en `diagramas`. **Analizar y abrir diagrama** vuelve a procesar lo que haya en el editor.
+
 ## Graphviz
 
 El programa usa Graphviz para convertir el esquema en SVG. Graphviz es una herramienta externa y debe estar instalada y disponible como `dot` en el `PATH`.
@@ -155,11 +165,13 @@ El analizador semantico hace dos pasadas principales: primero registra todas las
 ## Archivos
 
 - `AnalizadorBD.java`: punto de entrada, impresion del AST y pruebas integradas.
+- `InterfazBD.java`: ventana para pegar, guardar y seleccionar esquemas; abre los diagramas en el navegador externo.
 - `Lexer.java`: convierte el texto en tokens.
 - `Parser.java`: valida la estructura y construye el AST.
 - `ModeloBD.java`: nodos del AST, tipos y diagnosticos.
 - `AnalizadorSemantico.java`: valida tablas, columnas, claves simples y compuestas, referencias, cardinalidades y ciclos.
 - `ejecutar.cmd`: compila esos archivos y ejecuta el analizador; no hay que escribir classpath ni nombre de clase.
+- `interfaz.cmd`: compila y abre la interfaz grafica.
 - `DiagramadorGraphviz.java`: construye el diagrama de tablas y relaciones y pide a Graphviz que lo guarde en SVG.
 - `tienda.schema`: ejemplo valido que demuestra claves compuestas, cardinalidades y una advertencia de ciclo.
 - `referencia_invalida.schema`: ejemplo grande de relaciones validas e invalidas; concentra errores de claves foraneas.

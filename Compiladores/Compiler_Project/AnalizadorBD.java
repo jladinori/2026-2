@@ -85,7 +85,7 @@ public class AnalizadorBD {
         return archivo.resolveSibling(nombre + ".svg");
     }
 
-    private static Resultado analizar(String fuente) {
+    static Resultado analizar(String fuente) {
         try {
             Esquema esquema = new Parser(fuente).analizar();
             return new AnalizadorSemantico(esquema).analizar();
