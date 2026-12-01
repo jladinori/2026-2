@@ -5,7 +5,8 @@ record Token(TipoToken tipo, String texto, Ubicacion ubicacion) {
 }
 
 enum TipoToken {
-    PALABRA, LLAVE_IZQUIERDA, LLAVE_DERECHA, DOS_PUNTOS, PUNTO_Y_COMA, PUNTO, FIN
+    PALABRA, LLAVE_IZQUIERDA, LLAVE_DERECHA, PARENTESIS_IZQUIERDO,
+    PARENTESIS_DERECHO, COMA, DOS_PUNTOS, PUNTO_Y_COMA, PUNTO, FIN
 }
 
 final class ErrorDeEntrada extends RuntimeException {
@@ -67,6 +68,9 @@ final class Lexer {
         TipoToken tipo = switch (actual) {
             case '{' -> TipoToken.LLAVE_IZQUIERDA;
             case '}' -> TipoToken.LLAVE_DERECHA;
+            case '(' -> TipoToken.PARENTESIS_IZQUIERDO;
+            case ')' -> TipoToken.PARENTESIS_DERECHO;
+            case ',' -> TipoToken.COMA;
             case ':' -> TipoToken.DOS_PUNTOS;
             case ';' -> TipoToken.PUNTO_Y_COMA;
             case '.' -> TipoToken.PUNTO;

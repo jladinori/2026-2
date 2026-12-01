@@ -38,7 +38,7 @@ Para comparar reglas permitidas con errores intencionales y funciones que aun no
 .\ejecutar.cmd ejemplo_reglas.schema
 ```
 
-El programa imprime el AST/esquema relacional. Cada columna se marca como `[OBLIGATORIO]` o `[OPCIONAL]`; las columnas sin la palabra `obligatorio` son opcionales por defecto. Una clave primaria siempre se muestra como obligatoria, aunque no se escriba esa restriccion. Cada tabla muestra sus claves foraneas como `FK -> Tabla.columna`; al final tambien enumera todas las relaciones. Si una regla semantica falla, muestra el esquema con `[ERROR]` en las lineas afectadas y despues lista todos los diagnosticos con linea y columna.
+El programa imprime el AST/esquema relacional. Cada columna se marca como `[OBLIGATORIO]` o `[OPCIONAL]`; las columnas sin la palabra `obligatorio` son opcionales por defecto. Las columnas de una clave primaria compuesta tambien son obligatorias. El analizador clasifica las relaciones como uno-a-uno, uno-a-muchos o muchos-a-muchos, y muestra advertencias de ciclos entre tablas sin invalidar el esquema. Si una regla semantica falla, muestra el esquema con `[ERROR]` en las lineas afectadas y despues lista los diagnosticos con linea y columna.
 
 ## Como se representan las relaciones
 
@@ -55,9 +55,11 @@ tabla Pedido {
 }
 ```
 
-`Cliente.id` identifica al cliente; `Pedido.cliente_id` guarda a que cliente pertenece el pedido. Esto representa una relacion uno-a-muchos: un cliente puede tener varios pedidos. En la salida del AST se muestra `cliente_id: entero [OBLIGATORIO] [FK -> Cliente.id]`, y en la lista de relaciones se muestra `Pedido.cliente_id -> Cliente.id`. Una columna sin `obligatorio`, como `telefono: texto;`, se mostrara como `[OPCIONAL]`.
+`Cliente.id` identifica al cliente; `Pedido.cliente_id` guarda a que cliente pertenece el pedido. Esto representa una relacion uno-a-muchos: un cliente puede tener varios pedidos. Una FK local que tambien es unica representa una relacion uno-a-uno. Una tabla intermedia con dos FKs y una clave unica sobre ambas representa una relacion muchos-a-muchos. Una columna sin `obligatorio`, como `telefono: texto;`, se mostrara como `[OPCIONAL]`.
 
-El AST organiza las declaraciones por inclusion (`Base` contiene `Tabla`; cada `Tabla` contiene `Columna`). Las claves foraneas agregan enlaces entre nodos de distintas tablas, por lo que el esquema relacional completo se entiende mejor como un grafo. Una tabla de detalle con una referencia a `Pedido.id` y otra a `Producto.id` representa el patron habitual para relacionar pedidos y productos.
+El AST organiza las declaraciones por inclusion (`Base` contiene `Tabla`; cada `Tabla` contiene `Columna`). Las claves foraneas agregan enlaces entre nodos de distintas tablas, por lo que el esquema relacional completo se entiende mejor como un grafo. Si ese grafo contiene ciclos, el programa avisa; no los rechaza automaticamente porque pueden ser validos. La revision es del esquema, no de las filas: el programa no puede saber si los valores concretos de los datos forman ciclos.
+
+El ejemplo `tienda.schema` demuestra las funciones nuevas: `DetallePedido` tiene una clave primaria compuesta y conecta `Pedido` con `Producto` como muchos-a-muchos; `DevolucionDetalle` usa una FK compuesta; `PerfilCliente` muestra uno-a-uno; y `Cliente` junto con `Pedido` demuestra un ciclo permitido que se reporta como advertencia.
 
 Para ver como el analizador sigue despues de detectar problemas y reporta varios errores de una vez:
 
@@ -84,11 +86,25 @@ base Tienda {
 }
 ```
 
-Palabras del lenguaje: `base`, `tabla`, tipos `entero`, `decimal`, `texto`, `booleano`, `fecha`, y restricciones `clave`, `obligatorio`, `unico`, `referencia`.
+Palabras del lenguaje: `base`, `tabla`, tipos `entero`, `decimal`, `texto`, `booleano`, `fecha`, y restricciones `clave`, `obligatorio`, `unico`, `referencia`, `foranea`.
 
-Reglas implementadas: una base debe contener al menos una tabla y cada tabla al menos una columna; tipos permitidos (`entero`, `decimal`, `texto`, `booleano`, `fecha`); nombres unicos para tablas y columnas; exactamente una columna de clave primaria por tabla; y referencias a una tabla y columna existentes, cuyo destino debe ser clave primaria o unica y tener el mismo tipo. Tambien se detectan restricciones repetidas. La ausencia de `obligatorio` significa que la columna acepta un valor nulo; la clave primaria es obligatoria por definicion. Se permiten referencias a tablas declaradas mas adelante.
+Las claves compuestas se declaran a nivel de tabla. Las columnas se declaran primero y luego se agrupan:
 
-Esto no incluye todas las reglas posibles de bases de datos: el proyecto no valida los valores de filas, claves compuestas, longitudes o rangos de tipos, valores por defecto, acciones al borrar/actualizar (`ON DELETE`/`ON UPDATE`), ni genera o ejecuta SQL. Por eso valida un subconjunto educativo de reglas de esquemas relacionales, no reemplaza un gestor de bases de datos.
+```text
+tabla DetallePedido {
+    pedido_id: entero obligatorio;
+    producto_id: entero obligatorio;
+    clave (pedido_id, producto_id);
+}
+```
+
+Para una clave alternativa compuesta se usa `unico (columna_a, columna_b);`. Para referenciar una clave compuesta se usa `foranea (local_a, local_b) referencia TablaDestino (destino_a, destino_b);`. El numero de columnas debe coincidir; cada par debe tener tipos iguales; y las columnas destino deben corresponder a una clave primaria o unica.
+
+Reglas implementadas: una base debe contener al menos una tabla y cada tabla al menos una columna; tipos permitidos (`entero`, `decimal`, `texto`, `booleano`, `fecha`); nombres unicos para tablas y columnas; una clave primaria simple o compuesta por tabla; y referencias simples o compuestas a una tabla y clave existentes, con tipos compatibles. Tambien se detectan restricciones repetidas. La ausencia de `obligatorio` significa que la columna acepta un valor nulo; las columnas de la clave primaria son obligatorias por definicion. Se permiten referencias a tablas declaradas mas adelante.
+
+La cardinalidad se infiere de las restricciones: una FK no unica es uno-a-muchos; una FK unica es uno-a-uno; y una tabla con dos FKs cuya combinacion sea clave unica se presenta como tabla intermedia muchos-a-muchos. Los ciclos de referencias se reportan como advertencias y no invalidan el esquema.
+
+Esto no incluye todas las reglas posibles de bases de datos: el proyecto no valida los valores de filas, longitudes o rangos de tipos, valores por defecto, acciones al borrar/actualizar (`ON DELETE`/`ON UPDATE`), ni genera o ejecuta SQL. Por eso valida un subconjunto educativo de reglas de esquemas relacionales, no reemplaza un gestor de bases de datos.
 
 ## Como conecta con el laboratorio
 
@@ -111,9 +127,9 @@ El analizador semantico hace dos pasadas principales: primero registra todas las
 - `Lexer.java`: convierte el texto en tokens.
 - `Parser.java`: valida la estructura y construye el AST.
 - `ModeloBD.java`: nodos del AST, tipos y diagnosticos.
-- `AnalizadorSemantico.java`: valida tablas, columnas, claves y referencias.
+- `AnalizadorSemantico.java`: valida tablas, columnas, claves simples y compuestas, referencias, cardinalidades y ciclos.
 - `ejecutar.cmd`: compila esos archivos y ejecuta el analizador; no hay que escribir classpath ni nombre de clase.
-- `tienda.schema`: ejemplo valido.
+- `tienda.schema`: ejemplo valido que demuestra claves compuestas, cardinalidades y una advertencia de ciclo.
 - `referencia_invalida.schema`: ejemplo grande de relaciones validas e invalidas; concentra errores de claves foraneas.
 - `ejemplo_reglas.schema`: guia comentada con construcciones permitidas, errores intencionales y funciones aun no implementadas.
 - `errores_multiples.schema`: ejemplo mas grande con varios errores independientes.

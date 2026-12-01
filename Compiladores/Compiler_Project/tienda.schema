@@ -1,10 +1,10 @@
 base Tienda {
     tabla DetallePedido {
-        id: entero clave;
         pedido_id: entero obligatorio referencia Pedido.id;
         producto_id: entero obligatorio referencia Producto.id;
         cantidad: entero obligatorio;
         precio_unitario: decimal obligatorio;
+        clave (pedido_id, producto_id);
     }
 
     tabla Cliente {
@@ -12,6 +12,22 @@ base Tienda {
         nombre: texto obligatorio;
         correo: texto obligatorio unico;
         telefono: texto;
+        pedido_preferido_id: entero referencia Pedido.id;
+    }
+
+    tabla PerfilCliente {
+        cliente_id: entero clave referencia Cliente.id;
+        biografia: texto;
+        sitio_web: texto unico;
+    }
+
+    tabla DevolucionDetalle {
+        id: entero clave;
+        pedido_id: entero obligatorio;
+        producto_id: entero obligatorio;
+        motivo: texto obligatorio;
+        foranea (pedido_id, producto_id)
+            referencia DetallePedido (pedido_id, producto_id);
     }
 
     tabla Categoria {

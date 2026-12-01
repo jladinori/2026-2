@@ -20,9 +20,11 @@ record Esquema(String nombre, List<Tabla> tablas, Ubicacion ubicacion) {
     }
 }
 
-record Tabla(String nombre, List<Columna> columnas, Ubicacion ubicacion) {
+record Tabla(String nombre, List<Columna> columnas,
+        List<RestriccionTabla> restricciones, Ubicacion ubicacion) {
     Tabla {
         columnas = List.copyOf(columnas);
+        restricciones = List.copyOf(restricciones);
     }
 }
 
@@ -48,6 +50,41 @@ record Unica(Ubicacion ubicacion) implements Restriccion {
 
 record Referencia(String tabla, String columna, Ubicacion ubicacion)
         implements Restriccion {
+}
+
+interface RestriccionTabla {
+    Ubicacion ubicacion();
+}
+
+record ClaveCompuesta(List<String> columnas, Ubicacion ubicacion)
+        implements RestriccionTabla {
+    ClaveCompuesta {
+        columnas = List.copyOf(columnas);
+    }
+}
+
+record UnicidadCompuesta(List<String> columnas, Ubicacion ubicacion)
+        implements RestriccionTabla {
+    UnicidadCompuesta {
+        columnas = List.copyOf(columnas);
+    }
+}
+
+record ReferenciaCompuesta(List<String> columnasOrigen, String tablaDestino,
+        List<String> columnasDestino, Ubicacion ubicacion) implements RestriccionTabla {
+    ReferenciaCompuesta {
+        columnasOrigen = List.copyOf(columnasOrigen);
+        columnasDestino = List.copyOf(columnasDestino);
+    }
+}
+
+record RelacionBD(String tablaOrigen, List<String> columnasOrigen,
+        String tablaDestino, List<String> columnasDestino, boolean origenUnico,
+        boolean origenObligatorio) {
+    RelacionBD {
+        columnasOrigen = List.copyOf(columnasOrigen);
+        columnasDestino = List.copyOf(columnasDestino);
+    }
 }
 
 /** Tipos de columna admitidos por el lenguaje del proyecto. */
@@ -78,8 +115,11 @@ enum TipoDato {
     }
 }
 
-record Resultado(Esquema esquema, List<Diagnostico> errores) {
+record Resultado(Esquema esquema, List<Diagnostico> errores,
+        List<Diagnostico> advertencias, List<RelacionBD> relaciones) {
     Resultado {
         errores = List.copyOf(errores);
+        advertencias = List.copyOf(advertencias);
+        relaciones = List.copyOf(relaciones);
     }
 }

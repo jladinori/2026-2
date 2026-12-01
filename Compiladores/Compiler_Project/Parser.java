@@ -5,7 +5,7 @@ import java.util.Set;
 /** Parser descendente que construye el AST a partir de los tokens. */
 final class Parser {
     private static final Set<String> PALABRAS_RESERVADAS = Set.of(
-        "base", "tabla", "clave", "obligatorio", "unico", "referencia",
+        "base", "tabla", "clave", "obligatorio", "unico", "referencia", "foranea",
         "entero", "decimal", "texto", "booleano", "fecha"
     );
 
@@ -37,12 +37,64 @@ final class Parser {
         consumir(TipoToken.LLAVE_IZQUIERDA, "Se esperaba '{' despues del nombre de la tabla.");
 
         List<Columna> columnas = new ArrayList<>();
+        List<RestriccionTabla> restricciones = new ArrayList<>();
         while (!comprobar(TipoToken.LLAVE_DERECHA) && !comprobar(TipoToken.FIN)) {
-            columnas.add(analizarColumna());
+            if (esRestriccionTabla()) {
+                restricciones.add(analizarRestriccionTabla());
+            } else {
+                columnas.add(analizarColumna());
+            }
         }
 
         consumir(TipoToken.LLAVE_DERECHA, "Falta '}' al final de la tabla.");
-        return new Tabla(nombre, columnas, inicio.ubicacion());
+        return new Tabla(nombre, columnas, restricciones, inicio.ubicacion());
+    }
+
+    private boolean esRestriccionTabla() {
+        if (!comprobar(TipoToken.PALABRA)) {
+            return false;
+        }
+        String palabra = mirar().texto();
+        boolean esRestriccion = palabra.equals("clave")
+            || palabra.equals("unico") || palabra.equals("foranea");
+        return esRestriccion
+            && tokens.get(actual + 1).tipo() == TipoToken.PARENTESIS_IZQUIERDO;
+    }
+
+    private RestriccionTabla analizarRestriccionTabla() {
+        Token palabra = avanzar();
+        List<String> columnas = consumirListaIdentificadores();
+        if (palabra.texto().equals("clave")) {
+            consumir(TipoToken.PUNTO_Y_COMA,
+                "Falta ';' despues de la clave primaria compuesta.");
+            return new ClaveCompuesta(columnas, palabra.ubicacion());
+        }
+        if (palabra.texto().equals("unico")) {
+            consumir(TipoToken.PUNTO_Y_COMA,
+                "Falta ';' despues de la restriccion unica compuesta.");
+            return new UnicidadCompuesta(columnas, palabra.ubicacion());
+        }
+
+        consumirPalabra("referencia", "Se esperaba 'referencia' despues de 'foranea'.");
+        Token tablaDestino = consumirIdentificador("Falta la tabla de referencia.");
+        List<String> columnasDestino = consumirListaIdentificadores();
+        consumir(TipoToken.PUNTO_Y_COMA,
+            "Falta ';' despues de la referencia compuesta.");
+        return new ReferenciaCompuesta(
+            columnas, tablaDestino.texto(), columnasDestino, palabra.ubicacion());
+    }
+
+    private List<String> consumirListaIdentificadores() {
+        consumir(TipoToken.PARENTESIS_IZQUIERDO, "Se esperaba '(' antes de las columnas.");
+        List<String> columnas = new ArrayList<>();
+        columnas.add(consumirIdentificador("Falta un nombre de columna.").texto());
+        while (comprobar(TipoToken.COMA)) {
+            avanzar();
+            columnas.add(consumirIdentificador(
+                "Falta un nombre de columna despues de ','.").texto());
+        }
+        consumir(TipoToken.PARENTESIS_DERECHO, "Se esperaba ')' despues de las columnas.");
+        return columnas;
     }
 
     private Columna analizarColumna() {
