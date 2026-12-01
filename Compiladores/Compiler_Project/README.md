@@ -35,10 +35,10 @@ Para analizar y generar un diagrama SVG de cualquier archivo `.schema` que use e
 El SVG se guarda junto al esquema, por ejemplo `tienda.svg`. Puedes elegir otra ruta:
 
 ```powershell
-.\ejecutar.cmd tienda.schema --graficar C:\Users\juanl\Desktop\tienda.svg
+.\ejecutar.cmd tienda.schema --graficar .\tienda-diagrama.svg
 ```
 
-La opcion tambien genera el diagrama si hay errores semanticos, para que puedas ver las relaciones correctas e incorrectas: las referencias con errores aparecen en rojo y discontinuas. Si el archivo tiene errores de sintaxis y no se puede construir el AST, no se puede graficar.
+La opcion tambien genera el diagrama si hay errores semanticos. Las referencias incorrectas aparecen rojas y discontinuas con el motivo al lado; un recuadro enumera todos los errores con linea y columna. Si el archivo tiene errores de sintaxis y no se puede construir el AST, no se puede graficar.
 
 Para probar una base incorrecta:
 

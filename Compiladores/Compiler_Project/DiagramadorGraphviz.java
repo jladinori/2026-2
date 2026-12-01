@@ -27,9 +27,10 @@ final class DiagramadorGraphviz {
 
     private static String crearDot(Resultado resultado) {
         Esquema esquema = resultado.esquema();
-        Set<Ubicacion> referenciasInvalidas = new HashSet<>();
+        Map<Ubicacion, List<Diagnostico>> diagnosticosPorUbicacion = new HashMap<>();
         for (Diagnostico error : resultado.errores()) {
-            referenciasInvalidas.add(error.ubicacion());
+            diagnosticosPorUbicacion.computeIfAbsent(error.ubicacion(),
+                ubicacion -> new ArrayList<>()).add(error);
         }
 
         StringBuilder dot = new StringBuilder();
@@ -52,9 +53,10 @@ final class DiagramadorGraphviz {
             idsPorTabla.putIfAbsent(tabla.nombre(), id);
             String nombreVisible = numero == 1
                 ? tabla.nombre() : tabla.nombre() + " (duplicada " + numero + ")";
-            boolean tablaInvalida = resultado.errores().stream()
-                .anyMatch(error -> error.ubicacion().linea() == tabla.ubicacion().linea());
-            appendTabla(dot, id, nombreVisible, tabla, tablaInvalida, resultado.errores());
+            boolean tablaInvalida = diagnosticosPorUbicacion
+                .containsKey(tabla.ubicacion());
+            appendTabla(dot, id, nombreVisible, tabla, tablaInvalida,
+                diagnosticosPorUbicacion);
         }
 
         for (Tabla tabla : esquema.tablas()) {
@@ -62,32 +64,36 @@ final class DiagramadorGraphviz {
             for (Columna columna : tabla.columnas()) {
                 for (Restriccion restriccion : columna.restricciones()) {
                     if (restriccion instanceof Referencia referencia) {
-                        boolean invalida = referenciasInvalidas.contains(referencia.ubicacion());
+                        boolean invalida = diagnosticosPorUbicacion
+                            .containsKey(referencia.ubicacion());
                         appendArista(dot, idOrigen, idsPorTabla.get(referencia.tabla()),
                             referencia.tabla(), List.of(columna.nombre()),
                             List.of(referencia.columna()), relacion(resultado, referencia.ubicacion()),
-                            invalida, referencia.ubicacion());
+                            diagnosticosPorUbicacion.getOrDefault(
+                                referencia.ubicacion(), List.of()), referencia.ubicacion());
                     }
                 }
             }
             for (RestriccionTabla restriccion : tabla.restricciones()) {
                 if (restriccion instanceof ReferenciaCompuesta referencia) {
-                    boolean invalida = referenciasInvalidas.contains(referencia.ubicacion());
                     appendArista(dot, idOrigen, idsPorTabla.get(referencia.tablaDestino()),
                         referencia.tablaDestino(), referencia.columnasOrigen(),
                         referencia.columnasDestino(), relacion(resultado, referencia.ubicacion()),
-                        invalida, referencia.ubicacion());
+                        diagnosticosPorUbicacion.getOrDefault(
+                            referencia.ubicacion(), List.of()), referencia.ubicacion());
                 }
             }
         }
 
         appendRelacionesMuchosAMuchos(dot, esquema, resultado.relaciones(), idsPorTabla);
+        appendErrores(dot, resultado.errores());
         dot.append("}\n");
         return dot.toString();
     }
 
     private static void appendTabla(StringBuilder dot, String id, String nombre,
-            Tabla tabla, boolean tablaInvalida, List<Diagnostico> errores) {
+            Tabla tabla, boolean tablaInvalida,
+            Map<Ubicacion, List<Diagnostico>> diagnosticosPorUbicacion) {
         dot.append("  ").append(id).append(" [label=<\n")
             .append("    <TABLE BORDER=\"1\" CELLBORDER=\"0\" CELLSPACING=\"0\" ")
             .append("CELLPADDING=\"6\" COLOR=\"")
@@ -96,6 +102,8 @@ final class DiagramadorGraphviz {
             .append(tablaInvalida ? "#f8d7da" : "#dceaf7")
             .append("\" ALIGN=\"LEFT\"><B>")
             .append(escaparHtml(nombre)).append("</B></TD></TR>\n");
+        appendDiagnosticosCelda(dot,
+            diagnosticosPorUbicacion.getOrDefault(tabla.ubicacion(), List.of()));
 
         if (tabla.columnas().isEmpty()) {
             dot.append("      <TR><TD ALIGN=\"LEFT\"><I>(sin columnas)</I></TD></TR>\n");
@@ -127,8 +135,9 @@ final class DiagramadorGraphviz {
             }
             marcas.add(obligatoria ? "NOT NULL" : "NULL");
 
-            boolean columnaInvalida = errores.stream()
-                .anyMatch(error -> error.ubicacion().linea() == columna.ubicacion().linea());
+            List<Diagnostico> erroresColumna = diagnosticosPorUbicacion
+                .getOrDefault(columna.ubicacion(), List.of());
+            boolean columnaInvalida = !erroresColumna.isEmpty();
             dot.append("      <TR><TD ALIGN=\"LEFT\"")
                 .append(columnaInvalida ? " BGCOLOR=\"#fdecea\"" : "")
                 .append(">")
@@ -137,6 +146,11 @@ final class DiagramadorGraphviz {
                 dot.append(" <FONT COLOR=\"#566573\">[")
                     .append(escaparHtml(String.join(", ", marcas)))
                     .append("]</FONT>");
+            }
+            if (columnaInvalida) {
+                dot.append("<BR/><FONT COLOR=\"#c0392b\">");
+                appendTextoDiagnosticos(dot, erroresColumna);
+                dot.append("</FONT>");
             }
             dot.append("</TD></TR>\n");
         }
@@ -149,8 +163,19 @@ final class DiagramadorGraphviz {
                 texto = "UNIQUE (" + String.join(", ", unica.columnas()) + ")";
             }
             if (texto != null) {
-                dot.append("      <TR><TD ALIGN=\"LEFT\"><FONT COLOR=\"#566573\">")
+                List<Diagnostico> erroresRestriccion = diagnosticosPorUbicacion
+                    .getOrDefault(restriccion.ubicacion(), List.of());
+                dot.append("      <TR><TD ALIGN=\"LEFT\"")
+                    .append(erroresRestriccion.isEmpty() ? "" : " BGCOLOR=\"#fdecea\"")
+                    .append("><FONT COLOR=\"")
+                    .append(erroresRestriccion.isEmpty() ? "#566573" : "#c0392b")
+                    .append("\">")
                     .append(escaparHtml(texto)).append("</FONT></TD></TR>\n");
+                if (!erroresRestriccion.isEmpty()) {
+                    dot.append("      <TR><TD ALIGN=\"LEFT\"><FONT COLOR=\"#c0392b\">");
+                    appendTextoDiagnosticos(dot, erroresRestriccion);
+                    dot.append("</FONT></TD></TR>\n");
+                }
             }
         }
         dot.append("    </TABLE>>];\n");
@@ -158,7 +183,8 @@ final class DiagramadorGraphviz {
 
     private static void appendArista(StringBuilder dot, String idOrigen, String idDestino,
             String nombreDestino, List<String> columnasOrigen, List<String> columnasDestino,
-            RelacionBD relacion, boolean invalida, Ubicacion ubicacion) {
+            RelacionBD relacion, List<Diagnostico> diagnosticos, Ubicacion ubicacion) {
+        boolean invalida = !diagnosticos.isEmpty();
         if (idDestino == null) {
             idDestino = "faltante_" + ubicacion.linea() + "_" + ubicacion.columna();
             dot.append("  ").append(idDestino).append(" [shape=box, style=\"dashed\", ")
@@ -171,14 +197,66 @@ final class DiagramadorGraphviz {
             ? " opcional" : " obligatoria";
         String etiqueta = cardinalidad + "  " + String.join(", ", columnasOrigen)
             + " -> " + String.join(", ", columnasDestino) + nulabilidad;
+        if (invalida) {
+            etiqueta += "\nERROR: " + juntarMensajes(diagnosticos);
+        }
         dot.append("  ").append(idDestino).append(" -> ").append(idOrigen)
             .append(" [label=\"").append(escapar(etiqueta))
             .append("\", color=\"").append(invalida ? "#c0392b" : "#526579")
             .append("\", style=\"").append(invalida ? "dashed" : "solid")
             .append("\", tooltip=\"FK: ")
             .append(escapar(String.join(", ", columnasOrigen) + " referencia "
-                + nombreDestino + "." + String.join(", ", columnasDestino)))
+                + nombreDestino + "." + String.join(", ", columnasDestino)
+                + (invalida ? ". Error: " + juntarMensajes(diagnosticos) : "")))
             .append("\"];\n");
+    }
+
+    private static void appendErrores(StringBuilder dot, List<Diagnostico> errores) {
+        if (errores.isEmpty()) {
+            return;
+        }
+        dot.append("  diagnosticos [shape=plain, label=<\n")
+            .append("    <TABLE BORDER=\"1\" CELLBORDER=\"0\" CELLSPACING=\"0\" ")
+            .append("CELLPADDING=\"6\" COLOR=\"#c0392b\">\n")
+            .append("      <TR><TD BGCOLOR=\"#f8d7da\" ALIGN=\"LEFT\"><B>")
+            .append("ERRORES DEL ESQUEMA</B></TD></TR>\n");
+        for (Diagnostico error : errores) {
+            dot.append("      <TR><TD ALIGN=\"LEFT\"><FONT COLOR=\"#922b21\">")
+                .append("Linea ").append(error.ubicacion().linea()).append(":")
+                .append(error.ubicacion().columna()).append(" - ")
+                .append(escaparHtml(error.mensaje()))
+                .append("</FONT></TD></TR>\n");
+        }
+        dot.append("    </TABLE>>];\n");
+    }
+
+    private static void appendDiagnosticosCelda(StringBuilder dot,
+            List<Diagnostico> diagnosticos) {
+        if (diagnosticos.isEmpty()) {
+            return;
+        }
+        dot.append("      <TR><TD ALIGN=\"LEFT\" BGCOLOR=\"#fdecea\">")
+            .append("<FONT COLOR=\"#c0392b\">");
+        appendTextoDiagnosticos(dot, diagnosticos);
+        dot.append("</FONT></TD></TR>\n");
+    }
+
+    private static void appendTextoDiagnosticos(StringBuilder dot,
+            List<Diagnostico> diagnosticos) {
+        for (int i = 0; i < diagnosticos.size(); i++) {
+            if (i > 0) {
+                dot.append("<BR/>");
+            }
+            dot.append("ERROR: ")
+                .append(escaparHtml(diagnosticos.get(i).mensaje()));
+        }
+    }
+
+    private static String juntarMensajes(List<Diagnostico> diagnosticos) {
+        return diagnosticos.stream()
+            .map(Diagnostico::mensaje)
+            .reduce((primero, segundo) -> primero + "; " + segundo)
+            .orElse("");
     }
 
     private static void appendRelacionesMuchosAMuchos(StringBuilder dot, Esquema esquema,
