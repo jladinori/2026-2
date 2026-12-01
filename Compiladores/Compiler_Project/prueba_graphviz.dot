@@ -1,0 +1,9 @@
+digraph EjemploUnoAMuchos {
+    rankdir=LR;
+    node [shape=box, style="rounded"];
+
+    Cliente [label="Cliente\nid: entero [PK]\nnombre: texto"];
+    Pedido [label="Pedido\nid: entero [PK]\ncliente_id: entero [FK, obligatorio]"];
+
+    Cliente -> Pedido [label="1:N"];
+}
