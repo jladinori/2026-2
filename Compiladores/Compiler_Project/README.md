@@ -26,6 +26,20 @@ Para analizar un archivo:
 .\ejecutar.cmd tienda.schema
 ```
 
+Para analizar y generar un diagrama SVG de cualquier archivo `.schema` que use este lenguaje:
+
+```powershell
+.\ejecutar.cmd tienda.schema --graficar
+```
+
+El SVG se guarda junto al esquema, por ejemplo `tienda.svg`. Puedes elegir otra ruta:
+
+```powershell
+.\ejecutar.cmd tienda.schema --graficar C:\Users\juanl\Desktop\tienda.svg
+```
+
+La opcion tambien genera el diagrama si hay errores semanticos, para que puedas ver las relaciones correctas e incorrectas: las referencias con errores aparecen en rojo y discontinuas. Si el archivo tiene errores de sintaxis y no se puede construir el AST, no se puede graficar.
+
 Para probar una base incorrecta:
 
 ```powershell
@@ -38,23 +52,22 @@ Para comparar reglas permitidas con errores intencionales y funciones que aun no
 .\ejecutar.cmd ejemplo_reglas.schema
 ```
 
-## Prueba sencilla de Graphviz
+## Graphviz
 
-El archivo `prueba_graphviz.dot` dibuja dos tablas y una relacion uno-a-muchos. Graphviz es una herramienta aparte del analizador.
+El programa usa Graphviz para convertir el esquema en SVG. Graphviz es una herramienta externa y debe estar instalada y disponible como `dot` en el `PATH`.
 
 Instala Graphviz primero:
 
 - Windows: `winget install --id Graphviz.Graphviz -e` (o usa el instalador oficial). Luego abre una terminal nueva.
 - Ubuntu: `sudo apt update` y `sudo apt install graphviz`.
 
-Desde esta carpeta, verifica la instalacion y genera una imagen SVG:
+Comprueba la instalacion:
 
 ```text
 dot -V
-dot -Tsvg prueba_graphviz.dot -o prueba_graphviz.svg
 ```
 
-Abre `prueba_graphviz.svg` en el navegador o desde VS Code. El SVG es un archivo generado para visualizar; no es necesario editarlo a mano.
+El archivo de salida SVG se puede abrir en el navegador o desde VS Code. No hace falta escribir ni modificar archivos `.dot` a mano.
 
 El programa imprime el AST/esquema relacional. Cada columna se marca como `[OBLIGATORIO]` o `[OPCIONAL]`; las columnas sin la palabra `obligatorio` son opcionales por defecto. Las columnas de una clave primaria compuesta tambien son obligatorias. El analizador clasifica las relaciones como uno-a-uno, uno-a-muchos o muchos-a-muchos, y muestra advertencias de ciclos entre tablas sin invalidar el esquema. Si una regla semantica falla, muestra el esquema con `[ERROR]` en las lineas afectadas y despues lista los diagnosticos con linea y columna.
 
@@ -147,8 +160,8 @@ El analizador semantico hace dos pasadas principales: primero registra todas las
 - `ModeloBD.java`: nodos del AST, tipos y diagnosticos.
 - `AnalizadorSemantico.java`: valida tablas, columnas, claves simples y compuestas, referencias, cardinalidades y ciclos.
 - `ejecutar.cmd`: compila esos archivos y ejecuta el analizador; no hay que escribir classpath ni nombre de clase.
+- `DiagramadorGraphviz.java`: construye el diagrama de tablas y relaciones y pide a Graphviz que lo guarde en SVG.
 - `tienda.schema`: ejemplo valido que demuestra claves compuestas, cardinalidades y una advertencia de ciclo.
-- `prueba_graphviz.dot`: diagrama minimo para probar Graphviz fuera del analizador.
 - `referencia_invalida.schema`: ejemplo grande de relaciones validas e invalidas; concentra errores de claves foraneas.
 - `ejemplo_reglas.schema`: guia comentada con construcciones permitidas, errores intencionales y funciones aun no implementadas.
 - `errores_multiples.schema`: ejemplo mas grande con varios errores independientes.

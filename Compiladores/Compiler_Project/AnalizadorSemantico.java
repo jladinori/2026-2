@@ -168,7 +168,8 @@ final class AnalizadorSemantico {
             relaciones.add(new RelacionBD(tablaOrigen.nombre(), columnasOrigen,
                 tablaDestino.nombre(), columnasDestinoReferencia,
                 esClaveUnica(tablaOrigen, columnasOrigen),
-                columnasObligatorias(tablaOrigen, columnasOrigen)));
+                columnasObligatorias(tablaOrigen, columnasOrigen),
+                referencia.ubicacion()));
         }
     }
 
@@ -233,7 +234,8 @@ final class AnalizadorSemantico {
                 referencia.columnasOrigen(), tablaDestino.nombre(),
                 referencia.columnasDestino(),
                 esClaveUnica(tablaOrigen, referencia.columnasOrigen()),
-                columnasObligatorias(tablaOrigen, referencia.columnasOrigen())));
+                columnasObligatorias(tablaOrigen, referencia.columnasOrigen()),
+                referencia.ubicacion()));
         }
     }
 

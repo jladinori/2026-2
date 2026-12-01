@@ -15,12 +15,17 @@ public class AnalizadorBD {
         if (args.length == 0) {
             System.exit(ejecutarPruebas());
         }
-        if (args.length != 1) {
-            System.err.println("Uso: ejecutar.cmd [archivo.schema]");
+        if (args.length < 1 || args.length > 3
+                || (args.length >= 2 && !args[1].equals("--graficar"))
+                || (args.length == 3 && !args[1].equals("--graficar"))) {
+            System.err.println("Uso: ejecutar.cmd archivo.schema [--graficar [salida.svg]]");
             System.exit(2);
         }
 
         Path archivo = Path.of(args[0]);
+        boolean graficar = args.length >= 2;
+        Path archivoSvg = args.length == 3
+            ? Path.of(args[2]) : rutaSvgPredeterminada(archivo);
         if (!Files.isRegularFile(archivo)) {
             System.err.println("No existe el archivo: " + archivo);
             System.exit(2);
@@ -32,6 +37,18 @@ public class AnalizadorBD {
                 System.out.println("No se pudo construir el AST por un error de entrada.");
                 imprimirErrores(resultado.errores());
                 System.exit(1);
+            }
+
+            if (graficar) {
+                try {
+                    DiagramadorGraphviz.generar(resultado, archivoSvg);
+                    System.out.println("Diagrama Graphviz generado: "
+                        + archivoSvg.toAbsolutePath());
+                } catch (IOException error) {
+                    System.err.println("No se pudo generar el diagrama: "
+                        + error.getMessage());
+                    System.exit(2);
+                }
             }
 
             if (resultado.errores().isEmpty()) {
@@ -57,6 +74,15 @@ public class AnalizadorBD {
             System.err.println("No se pudo leer el archivo: " + error.getMessage());
             System.exit(2);
         }
+    }
+
+    private static Path rutaSvgPredeterminada(Path archivo) {
+        String nombre = archivo.getFileName().toString();
+        int extension = nombre.lastIndexOf('.');
+        if (extension > 0) {
+            nombre = nombre.substring(0, extension);
+        }
+        return archivo.resolveSibling(nombre + ".svg");
     }
 
     private static Resultado analizar(String fuente) {

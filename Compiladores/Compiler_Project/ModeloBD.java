@@ -80,7 +80,7 @@ record ReferenciaCompuesta(List<String> columnasOrigen, String tablaDestino,
 
 record RelacionBD(String tablaOrigen, List<String> columnasOrigen,
         String tablaDestino, List<String> columnasDestino, boolean origenUnico,
-        boolean origenObligatorio) {
+        boolean origenObligatorio, Ubicacion ubicacion) {
     RelacionBD {
         columnasOrigen = List.copyOf(columnasOrigen);
         columnasDestino = List.copyOf(columnasDestino);
