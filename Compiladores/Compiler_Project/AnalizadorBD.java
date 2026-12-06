@@ -15,17 +15,14 @@ public class AnalizadorBD {
         if (args.length == 0) {
             System.exit(ejecutarPruebas());
         }
-        if (args.length < 1 || args.length > 3
-                || (args.length >= 2 && !args[1].equals("--graficar"))
-                || (args.length == 3 && !args[1].equals("--graficar"))) {
-            System.err.println("Uso: ejecutar.cmd archivo.schema [--graficar [salida.svg]]");
+        OpcionesEjecucion opciones = leerOpciones(args);
+        if (opciones == null) {
+            System.err.println("Uso: ejecutar.cmd archivo.schema "
+                + "[--graficar [salida.svg]] [--sql [salida.sql]]");
             System.exit(2);
         }
 
-        Path archivo = Path.of(args[0]);
-        boolean graficar = args.length >= 2;
-        Path archivoSvg = args.length == 3
-            ? Path.of(args[2]) : rutaSvgPredeterminada(archivo);
+        Path archivo = opciones.archivo();
         if (!Files.isRegularFile(archivo)) {
             System.err.println("No existe el archivo: " + archivo);
             System.exit(2);
@@ -39,16 +36,29 @@ public class AnalizadorBD {
                 System.exit(1);
             }
 
-            if (graficar) {
+            if (opciones.archivoSvg() != null) {
                 try {
-                    DiagramadorGraphviz.generar(resultado, archivoSvg);
+                    GeneradorDiagrama.generar(resultado, opciones.archivoSvg());
                     System.out.println("Diagrama Graphviz generado: "
-                        + archivoSvg.toAbsolutePath());
+                        + opciones.archivoSvg().toAbsolutePath());
                 } catch (IOException error) {
                     System.err.println("No se pudo generar el diagrama: "
                         + error.getMessage());
                     System.exit(2);
                 }
+            }
+
+            if (opciones.archivoSql() != null) {
+                if (!resultado.errores().isEmpty()) {
+                    System.err.println("No se genero SQL porque el esquema tiene "
+                        + resultado.errores().size() + " error(es).");
+                    imprimirErrores(resultado.errores());
+                    System.exit(1);
+                }
+                Files.writeString(opciones.archivoSql(), GeneradorSQL.generar(
+                    resultado.esquema()), java.nio.charset.StandardCharsets.UTF_8);
+                System.out.println("SQL PostgreSQL generado: "
+                    + opciones.archivoSql().toAbsolutePath());
             }
 
             if (resultado.errores().isEmpty()) {
@@ -76,13 +86,54 @@ public class AnalizadorBD {
         }
     }
 
+    private static OpcionesEjecucion leerOpciones(String[] args) {
+        if (args.length == 0) {
+            return null;
+        }
+        Path archivo = Path.of(args[0]);
+        Path archivoSvg = null;
+        Path archivoSql = null;
+        for (int indice = 1; indice < args.length; indice++) {
+            String opcion = args[indice];
+            if (!opcion.equals("--graficar") && !opcion.equals("--sql")) {
+                return null;
+            }
+            if (opcion.equals("--graficar")) {
+                if (archivoSvg != null) {
+                    return null;
+                }
+                archivoSvg = rutaSvgPredeterminada(archivo);
+                if (indice + 1 < args.length && !args[indice + 1].startsWith("--")) {
+                    archivoSvg = Path.of(args[++indice]);
+                }
+            } else {
+                if (archivoSql != null) {
+                    return null;
+                }
+                archivoSql = rutaSqlPredeterminada(archivo);
+                if (indice + 1 < args.length && !args[indice + 1].startsWith("--")) {
+                    archivoSql = Path.of(args[++indice]);
+                }
+            }
+        }
+        return new OpcionesEjecucion(archivo, archivoSvg, archivoSql);
+    }
+
     private static Path rutaSvgPredeterminada(Path archivo) {
+        return rutaConExtension(archivo, ".svg");
+    }
+
+    private static Path rutaSqlPredeterminada(Path archivo) {
+        return rutaConExtension(archivo, ".sql");
+    }
+
+    private static Path rutaConExtension(Path archivo, String extensionNueva) {
         String nombre = archivo.getFileName().toString();
         int extension = nombre.lastIndexOf('.');
         if (extension > 0) {
             nombre = nombre.substring(0, extension);
         }
-        return archivo.resolveSibling(nombre + ".svg");
+        return archivo.resolveSibling(nombre + extensionNueva);
     }
 
     static Resultado analizar(String fuente) {
@@ -530,8 +581,15 @@ public class AnalizadorBD {
             }
         }
 
+        if (probarGeneradorSQL()) {
+            pasadas++;
+        } else {
+            fallidas++;
+        }
+
+        int totalPruebas = casos.size() + 1;
         if (fallidas == 0) {
-            System.out.println("Resultado: " + pasadas + "/" + casos.size()
+            System.out.println("Resultado: " + pasadas + "/" + totalPruebas
                 + " pruebas pasaron. Los esquemas invalidos fueron rechazados.");
             return 0;
         }
@@ -539,10 +597,63 @@ public class AnalizadorBD {
         return 1;
     }
 
+    private static boolean probarGeneradorSQL() {
+        String fuente = """
+            base PruebaSQL {
+                tabla Padre {
+                    parte_a: entero;
+                    parte_b: texto;
+                    codigo: texto;
+                    clave (parte_a, parte_b);
+                    unico (codigo, parte_b);
+                }
+                tabla Hijo {
+                    id: entero clave;
+                    padre_a: entero obligatorio;
+                    padre_b: texto obligatorio;
+                    foranea (padre_a, padre_b) referencia Padre (parte_a, parte_b);
+                }
+            }
+            """;
+        Resultado resultado = analizar(fuente);
+        if (!resultado.errores().isEmpty()) {
+            System.out.println("[PRUEBA FALLO] Generacion de SQL: esquema de prueba invalido.");
+            imprimirErrores(resultado.errores());
+            return false;
+        }
+
+        String sql = GeneradorSQL.generar(resultado.esquema());
+        List<String> fragmentosEsperados = List.of(
+            "CREATE TABLE \"Padre\"",
+            "\"parte_a\" INTEGER NOT NULL",
+            "\"parte_b\" TEXT NOT NULL",
+            "PRIMARY KEY (\"parte_a\", \"parte_b\")",
+            "UNIQUE (\"codigo\", \"parte_b\")",
+            "CREATE TABLE \"Hijo\"",
+            "ADD CONSTRAINT \"fk_1\" FOREIGN KEY (\"padre_a\", \"padre_b\")",
+            "REFERENCES \"Padre\" (\"parte_a\", \"parte_b\")",
+            "BEGIN;",
+            "COMMIT;"
+        );
+        for (String fragmento : fragmentosEsperados) {
+            if (!sql.contains(fragmento)) {
+                System.out.println("[PRUEBA FALLO] Generacion de SQL: falta "
+                    + fragmento);
+                return false;
+            }
+        }
+        System.out.println("[PRUEBA PASO] Generacion SQL PostgreSQL: tipos, claves "
+            + "y referencias compuestas.");
+        return true;
+    }
+
     private record CasoPrueba(String nombre, String fuente, int erroresEsperados,
             int relacionesEsperadas, int advertenciasEsperadas) {
         CasoPrueba(String nombre, String fuente, int erroresEsperados) {
             this(nombre, fuente, erroresEsperados, -1, -1);
         }
+    }
+
+    private record OpcionesEjecucion(Path archivo, Path archivoSvg, Path archivoSql) {
     }
 }

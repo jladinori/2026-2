@@ -40,6 +40,26 @@ El SVG se guarda junto al esquema, por ejemplo `tienda.svg`. Puedes elegir otra 
 
 La opcion tambien genera el diagrama si hay errores semanticos. Las referencias incorrectas aparecen rojas y discontinuas con el motivo al lado; un recuadro enumera todos los errores con linea y columna. Si el archivo tiene errores de sintaxis y no se puede construir el AST, no se puede graficar.
 
+Para traducir un esquema valido a un archivo SQL compatible con PostgreSQL:
+
+```powershell
+.\ejecutar.cmd tienda.schema --sql
+```
+
+Esto crea `tienda.sql` junto al archivo `.schema`. Tambien puedes dar una ruta de salida:
+
+```powershell
+.\ejecutar.cmd tienda.schema --sql .\tienda-generada.sql
+```
+
+Se puede generar el diagrama y el SQL en una misma ejecucion:
+
+```powershell
+.\ejecutar.cmd tienda.schema --graficar --sql
+```
+
+El exportador solo escribe SQL si el esquema pasa el analisis semantico; no ejecuta el script ni crea una base de datos. El SQL incluye `CREATE TABLE`, tipos PostgreSQL, nulabilidad, claves primarias y unicas, y las claves foraneas. Revisa el archivo generado y ejecutalo en PostgreSQL (por ejemplo, con `psql -d nombre_base -f tienda.sql`) despues de tener PostgreSQL instalado y una base destino creada.
+
 Para probar una base incorrecta:
 
 ```powershell
@@ -60,7 +80,7 @@ Abre la interfaz con:
 .\interfaz.cmd
 ```
 
-La lista de la izquierda incluye los ejemplos `.schema` del proyecto y los esquemas guardados en `esquemas`. Al seleccionar un esquema, se carga en el editor, se analiza y se abre su diagrama SVG en el navegador externo. El editor grande permite pegar un esquema nuevo; escribe un nombre y pulsa **Guardar en mis esquemas**. Los diagramas creados desde la interfaz se guardan en `diagramas`. **Analizar y abrir diagrama** vuelve a procesar lo que haya en el editor.
+La lista de la izquierda incluye los ejemplos `.schema` del proyecto y los esquemas guardados en `esquemas`. Al seleccionar un esquema, se carga en el editor, se analiza y se abre su diagrama SVG en el navegador externo. El editor grande permite pegar un esquema nuevo; escribe un nombre y pulsa **Guardar en mis esquemas**. Los diagramas creados desde la interfaz se guardan en `diagramas`. Pulsa **Exportar a SQL** para guardar el DDL PostgreSQL de un esquema valido en la carpeta `sql`. **Analizar y abrir diagrama** vuelve a procesar lo que haya en el editor.
 
 ## Graphviz
 
@@ -172,7 +192,8 @@ El analizador semantico hace dos pasadas principales: primero registra todas las
 - `AnalizadorSemantico.java`: valida tablas, columnas, claves simples y compuestas, referencias, cardinalidades y ciclos.
 - `ejecutar.cmd`: compila esos archivos y ejecuta el analizador; no hay que escribir classpath ni nombre de clase.
 - `interfaz.cmd`: compila y abre la interfaz grafica.
-- `DiagramadorGraphviz.java`: construye el diagrama de tablas y relaciones y pide a Graphviz que lo guarde en SVG.
+- `GeneradorDiagrama.java`: construye el diagrama de tablas y relaciones y pide a Graphviz que lo guarde en SVG.
+- `GeneradorSQL.java`: traduce el AST validado a instrucciones DDL para PostgreSQL.
 - `tienda.schema`: ejemplo valido que demuestra claves compuestas, cardinalidades y una advertencia de ciclo.
 - `referencia_invalida.schema`: ejemplo grande de relaciones validas e invalidas; concentra errores de claves foraneas.
 - `ejemplo_reglas.schema`: guia comentada con construcciones permitidas, errores intencionales y funciones aun no implementadas.

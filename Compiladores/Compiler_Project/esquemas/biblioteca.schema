@@ -1,0 +1,36 @@
+base Biblioteca {
+    tabla Autor {
+        id: entero clave;
+        nombre: texto obligatorio;
+        correo: texto unico;
+    }
+
+    tabla Libro {
+        id: entero clave;
+        isbn: texto obligatorio unico;
+        titulo: texto obligatorio;
+        autor_id: entero obligatorio referencia Autor.id;
+    }
+
+    tabla Lector {
+        id: entero clave;
+        nombre: texto obligatorio;
+        correo: texto unico;
+    }
+
+    tabla Prestamo {
+        id: entero clave;
+        lector_id: entero obligatorio referencia Lector.id;
+        fecha_solicitud: fecha obligatorio;
+        devuelto: booleano obligatorio;
+    }
+
+    tabla DetallePrestamo {
+        prestamo_id: entero obligatorio;
+        libro_id: entero obligatorio;
+        fecha_limite: fecha obligatorio;
+        clave (prestamo_id, libro_id);
+        foranea (prestamo_id) referencia Prestamo (id);
+        foranea (libro_id) referencia Libro (id);
+    }
+}

@@ -39,6 +39,7 @@ public final class InterfazBD extends JFrame {
     private final Path carpetaProyecto = Path.of("").toAbsolutePath();
     private final Path carpetaEsquemas = carpetaProyecto.resolve("esquemas");
     private final Path carpetaDiagramas = carpetaProyecto.resolve("diagramas");
+    private final Path carpetaSql = carpetaProyecto.resolve("sql");
     private final DefaultListModel<EntradaEsquema> modeloEsquemas =
         new DefaultListModel<>();
     private final JList<EntradaEsquema> listaEsquemas = new JList<>(modeloEsquemas);
@@ -52,6 +53,7 @@ public final class InterfazBD extends JFrame {
         super("Analizador de esquemas de bases de datos");
         Files.createDirectories(carpetaEsquemas);
         Files.createDirectories(carpetaDiagramas);
+        Files.createDirectories(carpetaSql);
         construirVentana();
         actualizarLista(null);
     }
@@ -123,16 +125,19 @@ public final class InterfazBD extends JFrame {
 
     private JPanel crearBarraAcciones() {
         JPanel panel = new JPanel(new BorderLayout(8, 8));
-        JPanel botones = new JPanel(new GridLayout(1, 3, 6, 0));
+        JPanel botones = new JPanel(new GridLayout(1, 4, 6, 0));
         JButton nuevo = new JButton("Nuevo");
         JButton guardar = new JButton("Guardar en mis esquemas");
         JButton analizar = new JButton("Analizar y abrir diagrama");
+        JButton exportarSql = new JButton("Exportar a SQL");
         nuevo.addActionListener(evento -> nuevoEsquema());
         guardar.addActionListener(evento -> guardarEsquema());
         analizar.addActionListener(evento -> analizarYMostrarDiagrama());
+        exportarSql.addActionListener(evento -> exportarSql());
         botones.add(nuevo);
         botones.add(guardar);
         botones.add(analizar);
+        botones.add(exportarSql);
         panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 10, 10, 10));
         panel.add(estado, BorderLayout.NORTH);
         panel.add(botones, BorderLayout.CENTER);
@@ -247,7 +252,7 @@ public final class InterfazBD extends JFrame {
         }
         Path svg = carpetaDiagramas.resolve(nombre + ".svg");
         try {
-            DiagramadorGraphviz.generar(resultado, svg);
+            GeneradorDiagrama.generar(resultado, svg);
             if (!Desktop.isDesktopSupported()
                     || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 throw new IOException("Este equipo no tiene un navegador asociado para abrir SVG.");
@@ -259,6 +264,37 @@ public final class InterfazBD extends JFrame {
         } catch (IOException | UnsupportedOperationException error) {
             estado.setText("No se pudo abrir el diagrama.");
             resultados.append("\nNo se pudo generar o abrir el SVG: " + error.getMessage());
+        }
+    }
+
+    private void exportarSql() {
+        Resultado resultado = AnalizadorBD.analizar(editor.getText());
+        resultados.setText(textoResultado(resultado));
+        resultados.setCaretPosition(0);
+        if (resultado.esquema() == null) {
+            estado.setText("No se genero SQL: corrige primero los errores de sintaxis.");
+            return;
+        }
+        if (!resultado.errores().isEmpty()) {
+            estado.setText("No se genero SQL: corrige los errores semanticos primero.");
+            return;
+        }
+
+        String nombre = nombreEsquema.getText().trim();
+        if (!nombre.matches("[A-Za-z0-9_-]+")) {
+            nombre = nombreSeguro(resultado.esquema().nombre());
+        }
+        Path archivoSql = carpetaSql.resolve(nombre + ".sql");
+        try {
+            Files.writeString(archivoSql, GeneradorSQL.generar(resultado.esquema()),
+                StandardCharsets.UTF_8);
+            estado.setText("SQL PostgreSQL generado: " + archivoSql.toAbsolutePath());
+            JOptionPane.showMessageDialog(this,
+                "Se guardo el archivo SQL en:\n" + archivoSql.toAbsolutePath()
+                    + "\n\nRevisa el script antes de ejecutarlo en PostgreSQL.",
+                "SQL generado", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IOException error) {
+            mostrarError("No se pudo guardar el archivo SQL: " + error.getMessage());
         }
     }
 

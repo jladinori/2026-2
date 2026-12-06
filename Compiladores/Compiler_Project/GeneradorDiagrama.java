@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Set;
 
 /** Genera un diagrama SVG del esquema mediante el ejecutable Graphviz dot. */
-final class DiagramadorGraphviz {
-    private DiagramadorGraphviz() {
+final class GeneradorDiagrama {
+    private GeneradorDiagrama() {
     }
 
     static void generar(Resultado resultado, Path archivoSvg) throws IOException {
