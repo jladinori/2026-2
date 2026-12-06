@@ -82,6 +82,8 @@ Abre la interfaz con:
 
 La lista de la izquierda incluye los ejemplos `.schema` del proyecto y los esquemas guardados en `esquemas`. Al seleccionar un esquema, se carga en el editor, se analiza y se abre su diagrama SVG en el navegador externo. El editor grande permite pegar un esquema nuevo; escribe un nombre y pulsa **Guardar en mis esquemas**. Los diagramas creados desde la interfaz se guardan en `diagramas`. Pulsa **Exportar a SQL** para guardar el DDL PostgreSQL de un esquema valido en la carpeta `sql`. **Analizar y abrir diagrama** vuelve a procesar lo que haya en el editor.
 
+El boton pequeno **?**, en la esquina superior derecha de la ventana, abre una guia con la sintaxis del lenguaje, tipos, restricciones, reglas verificadas y funciones que todavia no se implementan.
+
 ## Graphviz
 
 El programa usa Graphviz para convertir el esquema en SVG. Graphviz es una herramienta externa y debe estar instalada y disponible como `dot` en el `PATH`.

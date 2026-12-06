@@ -3,6 +3,7 @@ import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.FlowLayout;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -80,13 +82,39 @@ public final class InterfazBD extends JFrame {
         JLabel encabezado = new JLabel(
             "Elige un esquema a la izquierda o pega uno en el editor y guárdalo.");
         encabezado.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 8, 10));
-        add(encabezado, BorderLayout.NORTH);
+        JPanel barraSuperior = new JPanel(new BorderLayout());
+        barraSuperior.add(encabezado, BorderLayout.CENTER);
+        JPanel ayudaCompacta = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        JButton ayuda = new JButton("?");
+        ayuda.setToolTipText("Consultar sintaxis y reglas del lenguaje");
+        ayuda.setFocusable(false);
+        ayuda.setPreferredSize(new Dimension(34, 28));
+        ayuda.addActionListener(evento -> mostrarAyuda());
+        ayudaCompacta.add(ayuda);
+        barraSuperior.add(ayudaCompacta, BorderLayout.EAST);
+        add(barraSuperior, BorderLayout.NORTH);
 
         add(crearCatalogo(), BorderLayout.WEST);
         add(crearAreaTrabajo(), BorderLayout.CENTER);
         add(crearBarraAcciones(), BorderLayout.SOUTH);
 
         listaEsquemas.addListSelectionListener(this::seleccionarEsquema);
+    }
+
+    private void mostrarAyuda() {
+        JTextArea contenido = new JTextArea(AYUDA_LENGUAJE);
+        contenido.setEditable(false);
+        contenido.setLineWrap(true);
+        contenido.setWrapStyleWord(true);
+        contenido.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        contenido.setCaretPosition(0);
+
+        JDialog dialogo = new JDialog(this, "Ayuda del lenguaje .schema", true);
+        dialogo.add(new JScrollPane(contenido), BorderLayout.CENTER);
+        dialogo.setSize(800, 650);
+        dialogo.setMinimumSize(new Dimension(620, 480));
+        dialogo.setLocationRelativeTo(this);
+        dialogo.setVisible(true);
     }
 
     private JPanel crearCatalogo() {
@@ -340,4 +368,97 @@ public final class InterfazBD extends JFrame {
             return nombreVisible;
         }
     }
+
+    private static final String AYUDA_LENGUAJE = """
+        GUIA DEL LENGUAJE DE ESQUEMAS (.schema)
+
+        1. ESTRUCTURA GENERAL
+        Un archivo contiene una base. Dentro se declaran tablas y, dentro de
+        cada tabla, columnas y restricciones de tabla:
+
+        base Biblioteca {
+            tabla Autor {
+                id: entero clave;
+                nombre: texto obligatorio;
+            }
+        }
+
+        Usa llaves { }, dos puntos :, punto y coma ; y punto . exactamente
+        como en los ejemplos. Los comentarios empiezan con // y llegan hasta
+        el final de la linea.
+
+        2. NOMBRES
+        Los nombres empiezan con una letra o _ y pueden continuar con letras,
+        numeros o _. Los nombres distinguen mayusculas de minusculas.
+        No uses palabras reservadas como base, tabla, clave, unico,
+        obligatorio, referencia, foranea ni nombres de tipos.
+        Los nombres de tablas deben ser distintos; dentro de una tabla los
+        nombres de columnas tambien deben ser distintos.
+
+        3. TIPOS DISPONIBLES
+        entero, decimal, texto, booleano, fecha
+
+        4. COLUMNAS Y RESTRICCIONES DE COLUMNA
+        nombre: tipo;
+        nombre: tipo obligatorio;
+        nombre: tipo clave;
+        nombre: tipo unico;
+        nombre: tipo obligatorio unico;
+        nombre: tipo referencia OtraTabla.otra_columna;
+        nombre: tipo obligatorio referencia OtraTabla.otra_columna;
+
+        Sin obligatorio, la columna es opcional y acepta NULL. La palabra
+        obligatorio significa NOT NULL. Una clave primaria es obligatoria
+        aunque no se escriba obligatorio. unico impide repetir valores.
+
+        Una referencia puede apuntar a una clave primaria o columna unica.
+        El tipo de la columna que referencia debe coincidir con el tipo de
+        la columna destino. La tabla destino puede declararse despues.
+
+        5. CLAVES Y RESTRICCIONES COMPUESTAS
+        Declara primero las columnas y despues la restriccion dentro de la
+        tabla. Una clave primaria compuesta necesita dos o mas columnas:
+
+        tabla Detalle {
+            pedido_id: entero obligatorio;
+            producto_id: entero obligatorio;
+            cantidad: entero obligatorio;
+            clave (pedido_id, producto_id);
+        }
+
+        Unico compuesto:
+            unico (pais, codigo);
+
+        Referencia compuesta:
+            foranea (pedido_id, producto_id)
+                referencia Detalle (pedido_id, producto_id);
+
+        Las listas deben tener el mismo numero de columnas y cada par
+        correspondiente debe tener el mismo tipo. Las columnas destino de
+        la referencia deben formar una clave primaria o una restriccion
+        unica (simple o compuesta). Cada tabla necesita exactamente una
+        clave primaria: simple o compuesta, no ambas.
+
+        6. REGLAS QUE COMPRUEBA EL ANALIZADOR
+        - La base tiene al menos una tabla y cada tabla al menos una columna.
+        - Los tipos pertenecen a la lista permitida.
+        - No hay nombres duplicados de tablas o columnas.
+        - Cada tabla tiene exactamente una clave primaria.
+        - Las referencias apuntan a tablas y columnas existentes y a destinos
+          clave o unicos; sus tipos deben coincidir.
+        - Se detectan restricciones repetidas en columnas y mas de una
+          clave primaria en una tabla.
+        - Se muestran cardinalidades inferidas y ciclos entre tablas como
+          advertencias; los ciclos no se rechazan automaticamente.
+
+        7. LIMITES ACTUALES
+        Este analizador valida esquemas, no filas de datos. No implementa
+        claves foraneas a partir de SQL arbitrario, DEFAULT, CHECK, longitudes
+        o rangos, ni acciones ON DELETE / ON UPDATE. La exportacion SQL genera
+        DDL para PostgreSQL y no inserta datos.
+
+        Para guardar el esquema, usa el boton "Guardar en mis esquemas".
+        Para generar su SQL, primero debe ser valido y luego pulsa
+        "Exportar a SQL".
+        """;
 }
