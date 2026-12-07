@@ -163,11 +163,11 @@ tabla DetallePedido {
 
 Para una clave alternativa compuesta se usa `unico (columna_a, columna_b);`. Para referenciar una clave compuesta se usa `foranea (local_a, local_b) referencia TablaDestino (destino_a, destino_b);`. El numero de columnas debe coincidir; cada par debe tener tipos iguales; y las columnas destino deben corresponder a una clave primaria o unica.
 
-Reglas implementadas: una base debe contener al menos una tabla y cada tabla al menos una columna; tipos permitidos (`entero`, `decimal`, `texto`, `booleano`, `fecha`); nombres unicos para tablas y columnas; una clave primaria simple o compuesta por tabla; y referencias simples o compuestas a una tabla y clave existentes, con tipos compatibles. Tambien se detectan restricciones repetidas. La ausencia de `obligatorio` significa que la columna acepta un valor nulo; las columnas de la clave primaria son obligatorias por definicion. Se permiten referencias a tablas declaradas mas adelante.
+Reglas implementadas: una base debe contener al menos una tabla y cada tabla al menos una columna; tipos permitidos (`entero`, `decimal`, `texto`, `booleano`, `fecha`); nombres unicos para tablas y columnas; una clave primaria simple o compuesta por tabla; y referencias simples o compuestas a una tabla y clave existentes, con tipos compatibles. Tambien se detectan repeticiones de las restricciones de columna `clave`, `obligatorio` y `unico`, y mas de una clave primaria por tabla. La ausencia de `obligatorio` significa que la columna acepta un valor nulo; las columnas de la clave primaria son obligatorias por definicion. Se permiten referencias a tablas declaradas mas adelante.
 
 La cardinalidad se infiere de las restricciones: una FK no unica es uno-a-muchos; una FK unica es uno-a-uno; y una tabla con dos FKs cuya combinacion sea clave unica se presenta como tabla intermedia muchos-a-muchos. Los ciclos de referencias se reportan como advertencias y no invalidan el esquema.
 
-Esto no incluye todas las reglas posibles de bases de datos: el proyecto no valida los valores de filas, longitudes o rangos de tipos, valores por defecto, acciones al borrar/actualizar (`ON DELETE`/`ON UPDATE`), ni genera o ejecuta SQL. Por eso valida un subconjunto educativo de reglas de esquemas relacionales, no reemplaza un gestor de bases de datos.
+Esto no incluye todas las reglas posibles de bases de datos: el proyecto no valida valores de filas, longitudes o rangos de tipos, valores por defecto ni acciones al borrar/actualizar (`ON DELETE`/`ON UPDATE`). Aunque puede generar DDL para PostgreSQL, no ejecuta el SQL ni crea una base de datos. Por eso valida un subconjunto educativo de reglas de esquemas relacionales y no reemplaza un gestor de bases de datos.
 
 ## Como conecta con el laboratorio
 
@@ -201,3 +201,4 @@ El analizador semantico hace dos pasadas principales: primero registra todas las
 - `ejemplo_reglas.schema`: guia comentada con construcciones permitidas, errores intencionales y funciones aun no implementadas.
 - `errores_multiples.schema`: ejemplo mas grande con varios errores independientes.
 - `README.md`: instrucciones y mapa de conceptos del laboratorio.
+- `Informe_SemantiDB.tex`: informe academico del proyecto, su diseno, implementacion, validacion y limites.

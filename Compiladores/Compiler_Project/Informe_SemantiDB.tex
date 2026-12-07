@@ -1,0 +1,401 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={SemantiDB: analizador semantico de esquemas relacionales},
+    pdfsubject={Informe de proyecto de compiladores}
+}
+
+\lstdefinestyle{codigo}{
+    basicstyle=\ttfamily\small,
+    columns=fullflexible,
+    keepspaces=true,
+    breaklines=true,
+    frame=single,
+    showstringspaces=false
+}
+
+\title{\textbf{SemantiDB: analizador semántico de esquemas relacionales}}
+\author{Informe de proyecto\\[0.5em]
+        Integrantes: \rule{8cm}{0.4pt}\\
+        Curso: Compiladores}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+SemantiDB es una herramienta educativa que analiza esquemas relacionales
+escritos en un lenguaje específico de dominio pequeño. El programa aplica
+las etapas de análisis léxico, sintáctico y semántico para construir una
+representación del esquema, comprobar reglas estructurales y de integridad,
+y producir diagnósticos con ubicación en el texto. También ofrece una
+interfaz gráfica, una visualización SVG de tablas y relaciones y la
+exportación de esquemas válidos a DDL de PostgreSQL. El alcance se limita a
+la definición del esquema: no administra datos ni sustituye un sistema de
+gestión de bases de datos.
+\end{abstract}
+
+\section{Introducción}
+
+Los compiladores transforman una entrada escrita en un lenguaje definido en
+una representación que puede analizarse y procesarse en etapas. En este
+proyecto, la entrada no es un programa de propósito general, sino la
+descripción de una base de datos: tablas, columnas, tipos y restricciones.
+El problema consiste en determinar tanto si esa descripción está bien
+formada como si sus declaraciones son coherentes entre sí.
+
+El proyecto aplica conceptos estudiados en compiladores a un dominio
+concreto. Un lexer reconoce los elementos del texto; un parser comprueba la
+estructura y construye un árbol de sintaxis abstracta (AST); y un analizador
+semántico resuelve nombres y verifica reglas entre tablas y columnas. Este
+enfoque coincide con la separación habitual entre análisis léxico,
+sintáctico y semántico \cite{aho}.
+La presentación del proyecto se tomó como referencia inicial; las
+funcionalidades descritas en este informe se contrastaron con el código y
+la documentación actuales \cite{presentacion}.
+
+\section{Objetivos y alcance}
+
+\subsection{Objetivo general}
+
+Implementar un analizador para un lenguaje declarativo de esquemas
+relacionales que detecte errores de sintaxis y de consistencia semántica y
+presente resultados comprensibles para quien escribe el esquema.
+
+\subsection{Objetivos específicos}
+
+\begin{itemize}[nosep]
+    \item Definir una sintaxis legible para declarar bases, tablas, columnas
+          y restricciones.
+    \item Separar la tokenización, el análisis sintáctico y las
+          comprobaciones semánticas.
+    \item Informar errores y advertencias con línea y columna.
+    \item Representar gráficamente las tablas y sus referencias.
+    \item Traducir esquemas válidos a instrucciones DDL para PostgreSQL.
+\end{itemize}
+
+El alcance es deliberadamente acotado: el analizador valida un subconjunto
+educativo de reglas de esquemas relacionales. No recibe SQL arbitrario, no
+comprueba filas de datos y no ejecuta el SQL generado.
+
+\section{Lenguaje de entrada}
+
+Cada archivo describe una base. Una base contiene tablas; cada tabla declara
+columnas y puede añadir restricciones compuestas:
+
+\begin{lstlisting}[style=codigo]
+base Tienda {
+    tabla Cliente {
+        id: entero clave;
+        nombre: texto obligatorio;
+        correo: texto unico;
+    }
+
+    tabla Pedido {
+        id: entero clave;
+        cliente_id: entero obligatorio referencia Cliente.id;
+    }
+}
+\end{lstlisting}
+
+Las palabras reservadas son \texttt{base}, \texttt{tabla}, \texttt{clave},
+\texttt{obligatorio}, \texttt{unico}, \texttt{referencia}, \texttt{foranea}
+y los tipos \texttt{entero}, \texttt{decimal}, \texttt{texto},
+\texttt{booleano} y \texttt{fecha}. Los nombres empiezan con una letra o
+guion bajo y continúan con letras, dígitos o guion bajo; no pueden coincidir
+con una palabra reservada. Se distingue entre mayúsculas y minúsculas.
+Los comentarios comienzan con \texttt{//} y terminan al final de la línea.
+
+Las restricciones de columna son \texttt{clave}, \texttt{obligatorio},
+\texttt{unico} y \texttt{referencia Tabla.columna}. Las restricciones a nivel
+de tabla permiten definir claves primarias compuestas con
+\texttt{clave (columna\_a, columna\_b)}, unicidad compuesta con
+\texttt{unico (...)} y referencias compuestas con
+\texttt{foranea (...) referencia Tabla (...)}. Una columna es opcional por
+defecto; una clave primaria es obligatoria aunque no se escriba
+\texttt{obligatorio}.
+
+\section{Arquitectura e implementación}
+
+La aplicación está implementada en Java 17 y no requiere Maven ni
+bibliotecas Java externas. Se organiza en módulos con responsabilidades
+separadas:
+
+\begin{description}[style=nextline,leftmargin=0pt]
+    \item[\texttt{Lexer.java}]
+    Recorre los caracteres, produce tokens para palabras y signos de
+    puntuación y conserva la ubicación de cada token. También descarta
+    espacios y comentarios.
+    \item[\texttt{Parser.java}]
+    Implementa un parser descendente. Consume los tokens según la estructura
+    del lenguaje y construye los nodos del esquema. Rechaza palabras
+    reservadas usadas como identificadores y emite un error cuando la
+    estructura esperada no coincide.
+    \item[\texttt{ModeloBD.java}]
+    Define los registros inmutables del AST: esquema, tabla, columna,
+    restricciones, ubicación, diagnóstico, relación y resultado. Centraliza
+    además el conjunto de tipos de datos admitidos.
+    \item[\texttt{AnalizadorSemantico.java}]
+    Registra declaraciones, resuelve referencias y comprueba claves,
+    unicidad, compatibilidad de tipos y ciclos. Mantiene listas
+    independientes de errores, advertencias y relaciones válidas.
+    \item[\texttt{AnalizadorBD.java}]
+    Proporciona el punto de entrada de consola, procesa opciones,
+    coordina análisis y exportación, presenta el esquema y contiene las
+    pruebas integradas.
+    \item[\texttt{InterfazBD.java}]
+    Implementa la interfaz de escritorio con Swing. Permite seleccionar,
+    editar y guardar archivos \texttt{.schema}, consultar una guía, analizar
+    el contenido, abrir diagramas y exportar SQL.
+    \item[\texttt{GeneradorDiagrama.java}]
+    Convierte el resultado del análisis en una descripción DOT temporal y
+    ejecuta Graphviz para producir un archivo SVG.
+    \item[\texttt{GeneradorSQL.java}]
+    Traduce el AST validado a DDL de PostgreSQL: tablas, tipos,
+    nulabilidad, claves, restricciones únicas y claves foráneas.
+\end{description}
+
+\subsection{Representación intermedia}
+
+El AST organiza la estructura por inclusión:
+\[
+\text{Esquema} \longrightarrow \text{Tabla}
+\longrightarrow \text{Columna}.
+\]
+Las restricciones pertenecen a una columna o a una tabla. Una clave
+foránea, además, relaciona elementos de dos tablas distintas. Por ello, el
+esquema completo puede interpretarse como una estructura de tablas conectada
+por aristas. Los registros de \texttt{ModeloBD.java} copian las listas
+recibidas para evitar que la representación cambie accidentalmente después
+de su construcción.
+
+\subsection{Flujo de procesamiento}
+
+\begin{enumerate}
+    \item El programa lee el contenido del archivo o del editor.
+    \item El lexer asigna tokens y ubicaciones de línea y columna.
+    \item El parser reconoce una base, sus tablas, columnas y restricciones,
+          y construye el AST.
+    \item Si hay un error léxico o sintáctico, se informa el primer error de
+          entrada y no se obtiene un AST analizable.
+    \item Si la sintaxis es válida, el analizador semántico registra primero
+          las tablas y columnas y después comprueba las restricciones. Esta
+          separación permite que una referencia apunte a una tabla declarada
+          más adelante.
+    \item El resultado se presenta en consola o en la interfaz; si el
+          esquema es válido, también puede convertirse a SVG o SQL.
+\end{enumerate}
+
+La organización guarda una analogía directa con el laboratorio de Cool:
+el lexer y el parser cumplen funciones semejantes, una tabla del esquema
+ocupa un papel comparable al nodo de clase y una columna al de atributo.
+El analizador semántico realiza la resolución de nombres que en el
+laboratorio se asociaba a la tabla de clases. La analogía es conceptual:
+las reglas del dominio y las estructuras de datos no son las mismas.
+
+\section{Reglas semánticas}
+
+El análisis semántico aplica las siguientes comprobaciones:
+
+\begin{enumerate}
+    \item La base debe contener al menos una tabla y cada tabla al menos una
+          columna.
+    \item Los tipos deben pertenecer al conjunto admitido.
+    \item Los nombres de tabla deben ser únicos; los nombres de columna
+          deben ser únicos dentro de cada tabla.
+    \item Cada tabla debe declarar exactamente una clave primaria, simple o
+          compuesta.
+    \item Las columnas incluidas en una restricción compuesta deben existir
+          y no repetirse dentro de la lista; las claves y unicidades
+          compuestas deben incluir al menos dos columnas.
+    \item Una referencia debe apuntar a una tabla y columna existentes. El
+          destino debe ser clave primaria o tener restricción única.
+    \item En una referencia simple, los tipos de la columna local y destino
+          deben coincidir. En una referencia compuesta, las listas deben
+          tener igual longitud y cada par correspondiente debe tener tipos
+          compatibles; el conjunto destino debe estar declarado como clave
+          primaria o único compuesto.
+    \item Se detectan restricciones de columna repetidas para clave,
+          obligatoriedad y unicidad, así como más de una clave primaria en
+          una tabla.
+\end{enumerate}
+
+Los errores semánticos se acumulan para informar varios problemas en una
+sola ejecución. Los errores sintácticos no cuentan con recuperación:
+cuando la entrada no puede analizarse, se informa el error encontrado y no
+se ejecuta el análisis semántico completo.
+
+\subsection{Relaciones y ciclos}
+
+La cardinalidad se infiere a partir de las restricciones disponibles. Una
+clave foránea local no única se presenta como uno-a-muchos; si la columna o
+el conjunto de columnas local es único, se presenta como uno-a-uno. Si una
+tabla intermedia relaciona dos destinos y la combinación de sus columnas
+foráneas es única, se identifica una relación muchos-a-muchos. La marca
+\texttt{obligatorio} permite indicar si la referencia admite ausencia de
+valor. Estas cardinalidades describen las restricciones declaradas; no se
+verifican filas reales.
+
+El analizador también busca componentes cíclicos en el grafo de referencias
+entre tablas y emite advertencias. Los ciclos no invalidan el esquema por sí
+mismos. Esta revisión es estructural: no determina si los datos almacenados
+forman ciclos.
+
+\section{Interfaz y resultados}
+
+La interfaz Swing presenta un catálogo de ejemplos y esquemas guardados, un
+editor y un área de resultados. El usuario puede crear y guardar archivos
+\texttt{.schema}, analizar el contenido y abrir el diagrama generado en el
+navegador predeterminado. El botón de ayuda resume la sintaxis, los tipos,
+las restricciones, las reglas y las limitaciones. El botón de exportación
+solo crea SQL cuando el esquema pasa el análisis semántico.
+
+En consola, la salida muestra la jerarquía del esquema, las columnas,
+restricciones, relaciones inferidas y diagnósticos. Los errores y
+advertencias incluyen línea y columna. La aplicación distingue el código
+de salida: cero para un esquema válido, uno para errores de análisis o
+entrada y dos para problemas de invocación o de archivo.
+
+\section{Diagrama y generación de SQL}
+
+\subsection{Diagrama}
+
+\texttt{GeneradorDiagrama} produce un grafo dirigido con nodos para tablas
+y aristas para referencias. Las aristas y elementos inválidos se destacan
+visualmente y los diagnósticos se incluyen en el SVG. La generación requiere
+el ejecutable externo \texttt{dot} de Graphviz; la aplicación no incorpora
+Graphviz como biblioteca Java. Graphviz utiliza el lenguaje DOT para
+describir grafos \cite{graphviz}.
+
+\subsection{Exportación a PostgreSQL}
+
+\texttt{GeneradorSQL} convierte los tipos del lenguaje a tipos PostgreSQL
+(\texttt{entero} a \texttt{INTEGER}, \texttt{decimal} a \texttt{NUMERIC},
+\texttt{texto} a \texttt{TEXT}, \texttt{booleano} a \texttt{BOOLEAN} y
+\texttt{fecha} a \texttt{DATE}). Genera sentencias \texttt{CREATE TABLE},
+claves primarias, restricciones únicas y sentencias \texttt{ALTER TABLE}
+para claves foráneas. Incluye una transacción con \texttt{BEGIN} y
+\texttt{COMMIT}; los identificadores se delimitan con comillas dobles.
+La salida corresponde a un subconjunto de las capacidades de definición de
+tablas y restricciones de PostgreSQL \cite{postgres-create,postgres-constraints}.
+
+El archivo resultante es DDL que el usuario puede revisar y ejecutar
+posteriormente en PostgreSQL. La herramienta no abre una conexión, no crea
+una base destino y no ejecuta ese archivo. La presencia de una salida SQL
+no implica que la traducción cubra todas las características del sistema de
+base de datos.
+
+\section{Validación}
+
+El proyecto incluye pruebas integradas que se ejecutan sin argumentos:
+
+\begin{lstlisting}[style=codigo]
+.\ejecutar.cmd
+\end{lstlisting}
+
+Los casos cubren esquemas vacíos, tablas sin columnas o clave primaria,
+nombres duplicados, tipos desconocidos, referencias inexistentes o
+incompatibles, referencias a tablas declaradas después, restricciones y
+referencias compuestas, ciclos y la generación de SQL. El conjunto contiene
+18 casos de análisis y un caso específico de generación SQL. La ejecución
+esperada informa 19 de 19 pruebas aprobadas.
+
+También se pueden probar los archivos de ejemplo:
+
+\begin{lstlisting}[style=codigo]
+.\ejecutar.cmd tienda.schema
+.\ejecutar.cmd errores_multiples.schema
+.\ejecutar.cmd tienda.schema --graficar
+.\ejecutar.cmd tienda.schema --sql
+.\interfaz.cmd
+\end{lstlisting}
+
+La generación de diagramas requiere Graphviz instalado; la compilación y el
+análisis de archivos no requieren Graphviz cuando no se solicita un SVG.
+Los scripts de ejecución usan \texttt{javac --release 17} y \texttt{java},
+por lo que se requiere un JDK 17 o posterior \cite{java17}.
+
+\section{Limitaciones y trabajo futuro}
+
+El lenguaje no permite declarar valores por defecto, comprobaciones
+\texttt{CHECK}, longitudes ni rangos de tipos, ni acciones
+\texttt{ON DELETE} o \texttt{ON UPDATE}. Tampoco valida filas ni inserta
+datos. La recuperación de errores de sintaxis es limitada: se detiene ante
+el primer error de entrada, a diferencia del análisis semántico, que sí
+acumula diagnósticos. La clasificación de cardinalidades es una inferencia
+sobre las restricciones declaradas, no un análisis de datos.
+
+Como extensiones futuras se podrían añadir recuperación sintáctica,
+restricciones adicionales, comprobaciones más completas de cardinalidad,
+pruebas automatizadas en un framework y validación del DDL mediante una
+instancia de PostgreSQL. Estas ideas no forman parte de la implementación
+actual.
+
+\section{Conclusiones}
+
+SemantiDB traslada al análisis de esquemas de bases de datos varias ideas
+fundamentales de compiladores: separar fases, usar tokens y una gramática,
+construir una representación intermedia y resolver nombres y restricciones
+en una etapa semántica. El diseño mantiene esas responsabilidades en
+componentes distintos y añade salidas prácticas: diagnósticos localizados,
+un diagrama de relaciones y una traducción acotada a DDL PostgreSQL.
+
+La herramienta es útil como ejercicio y como apoyo para revisar esquemas
+pequeños. Sus resultados deben interpretarse dentro de los límites del
+lenguaje implementado y no como sustituto de un motor de bases de datos o
+de una validación de producción.
+
+\begin{thebibliography}{9}
+
+\bibitem{aho}
+Alfred V. Aho, Monica S. Lam, Ravi Sethi y Jeffrey D. Ullman.
+\textit{Compilers: Principles, Techniques, and Tools}. 2.ª edición.
+Pearson, 2006.
+
+\bibitem{postgres-create}
+PostgreSQL Global Development Group.
+\textit{CREATE TABLE}. Documentación de PostgreSQL.
+\url{https://www.postgresql.org/docs/current/sql-createtable.html}
+(consulta: \today).
+
+\bibitem{postgres-constraints}
+PostgreSQL Global Development Group.
+\textit{Constraints}. Documentación de PostgreSQL.
+\url{https://www.postgresql.org/docs/current/ddl-constraints.html}
+(consulta: \today).
+
+\bibitem{graphviz}
+Graphviz Project.
+\textit{Documentation: DOT Language}. 
+\url{https://graphviz.org/doc/info/lang.html}
+(consulta: \today).
+
+\bibitem{java17}
+Oracle.
+\textit{Java Platform, Standard Edition 17 Documentation}.
+\url{https://docs.oracle.com/en/java/javase/17/}
+(consulta: \today).
+
+\bibitem{presentacion}
+\textit{Analizador semántico de esquemas de bases de datos}.
+Presentación del proyecto suministrada como material de referencia,
+sin fecha.
+
+\end{thebibliography}
+
+\end{document}
